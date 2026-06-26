@@ -92,8 +92,8 @@ export default function TermsPage() {
               <h2 className="section-h2 mb-3">9. Contact</h2>
               <p className="text-muted-foreground leading-relaxed">
                 For questions about these terms, contact us at{" "}
-                <a href="mailto:legal@kairokey.app" className="underline hover:text-foreground transition-colors">
-                  legal@kairokey.app
+                <a href="mailto:mohitxcode@gmail.com" className="underline hover:text-foreground transition-colors">
+                  mohitxcode@gmail.com
                 </a>
                 .
               </p>
