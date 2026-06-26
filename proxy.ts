@@ -105,3 +105,7 @@ export const config = {
     "/((?!_next/static|_next/image|favicon.ico|manifest.json|robots.txt|icons/).*)",
   ],
 };
+
+// Next.js 16 resolves the proxy adapter via the default export.
+// Without this, the internal runner throws "adapterFn is not a function".
+export default proxy;
