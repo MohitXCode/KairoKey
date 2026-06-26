@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { minifyKeystrokeLog } from "@/lib/typing/keystroke-codec";
 
 const sessionSchema = z.object({
   mode: z.enum(["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose"]),
@@ -9,15 +10,9 @@ const sessionSchema = z.object({
   accuracy: z.number().min(0).max(100),
   duration_ms: z.number().positive(),
   char_count: z.number().positive(),
-  keystroke_log: z.array(z.object({
-    char: z.string().max(10),
-    typed: z.string().max(10),
-    correct: z.boolean(),
-    timestamp: z.number(),
-    latencyMs: z.number(),
-    finger: z.string(),
-    category: z.string(),
-  })).max(5000).optional(),
+  // Accept the full verbose shape OR the already-minified shape
+  // (minification happens client-side before sending)
+  keystroke_log: z.array(z.any()).max(5000).optional(),
   category_latency: z.record(z.string(), z.object({
     avgMs: z.number(),
     errorRate: z.number(),
@@ -71,7 +66,9 @@ export async function POST(request: NextRequest) {
       accuracy: parsed.data.accuracy,
       duration_ms: parsed.data.duration_ms,
       char_count: parsed.data.char_count,
-      keystroke_log: (parsed.data.keystroke_log ?? null) as import('@/lib/supabase/types').Json | null,
+      keystroke_log: parsed.data.keystroke_log
+        ? (minifyKeystrokeLog(parsed.data.keystroke_log as Parameters<typeof minifyKeystrokeLog>[0]) as unknown as import('@/lib/supabase/types').Json)
+        : null,
       category_latency: (parsed.data.category_latency ?? null) as import('@/lib/supabase/types').Json | null,
       finger_latency: (parsed.data.finger_latency ?? null) as import('@/lib/supabase/types').Json | null,
       language: parsed.data.language ?? null,
