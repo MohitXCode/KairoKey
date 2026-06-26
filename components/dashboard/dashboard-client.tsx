@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, ArrowUpDown } from "lucide-react";
+import { SessionCalendar, type DateRange } from "./session-calendar";
 import {
   LineChart,
   Line,
@@ -75,7 +76,19 @@ export function DashboardClient({ profile, sessions, userId }: DashboardClientPr
   const [activeMode, setActiveMode] = useState<string>("all");
   const [sessionFilter, setSessionFilter] = useState<"date-desc" | "date-asc" | "wpm-desc" | "wpm-asc">("date-desc");
   const [sessionsExpanded, setSessionsExpanded] = useState(false);
+  const [dateRange, setDateRange] = useState<DateRange>({ from: null, to: null });
   const SESSIONS_PREVIEW = 3;
+
+  // ── Date-filtered sessions ─────────────────────────────────
+  const filteredSessions = useMemo(() => {
+    if (!dateRange.from && !dateRange.to) return sessions;
+    return sessions.filter((s) => {
+      const d = new Date(new Date(s.created_at).getFullYear(), new Date(s.created_at).getMonth(), new Date(s.created_at).getDate());
+      if (dateRange.from && d < dateRange.from) return false;
+      if (dateRange.to   && d > dateRange.to)   return false;
+      return true;
+    });
+  }, [sessions, dateRange]);
 
   // ── Computed stats ──────────────────────────────────────────
   const stats = useMemo(() => {
@@ -340,7 +353,7 @@ export function DashboardClient({ profile, sessions, userId }: DashboardClientPr
             <Clock size={15} className="text-muted-foreground" />
             <span className="eyebrow">Recent Sessions</span>
             <span className="text-xs text-muted-foreground font-mono">
-              ({sessions.length} total)
+              ({filteredSessions.length}{filteredSessions.length !== sessions.length ? ` of ${sessions.length}` : ""} sessions)
             </span>
           </div>
           {/* Filter pills */}
@@ -365,6 +378,8 @@ export function DashboardClient({ profile, sessions, userId }: DashboardClientPr
                 {label}
               </button>
             ))}
+            {/* Calendar date-range picker */}
+            <SessionCalendar value={dateRange} onChange={setDateRange} />
           </div>
         </div>
 
@@ -377,14 +392,19 @@ export function DashboardClient({ profile, sessions, userId }: DashboardClientPr
             <span className="text-right">Time</span>
             <span className="text-right">Date</span>
           </div>
-          {[...sessions]
+          {filteredSessions.length === 0 ? (
+            <div className="py-10 text-center text-sm text-muted-foreground font-mono">
+              No sessions in this date range.
+            </div>
+          ) : null}
+          {[...filteredSessions]
             .sort((a, b) => {
               if (sessionFilter === "date-desc") return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
               if (sessionFilter === "date-asc")  return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
               if (sessionFilter === "wpm-desc")  return b.wpm - a.wpm;
               return a.wpm - b.wpm;
             })
-            .slice(0, sessionsExpanded ? sessions.length : SESSIONS_PREVIEW)
+            .slice(0, sessionsExpanded ? filteredSessions.length : SESSIONS_PREVIEW)
             .map((session) => (
               <div
                 key={session.id}
@@ -424,7 +444,7 @@ export function DashboardClient({ profile, sessions, userId }: DashboardClientPr
         </div>
 
         {/* Show more / less */}
-        {sessions.length > SESSIONS_PREVIEW && (
+        {filteredSessions.length > SESSIONS_PREVIEW && (
           <button
             onClick={() => setSessionsExpanded((e) => !e)}
             className="mt-3 w-full flex items-center justify-center gap-1.5 text-xs font-mono text-muted-foreground hover:text-foreground transition-colors py-2 border border-border/50 rounded hover:border-border"
@@ -432,7 +452,7 @@ export function DashboardClient({ profile, sessions, userId }: DashboardClientPr
             {sessionsExpanded ? (
               <><ChevronUp size={13} /> Show less</>
             ) : (
-              <><ChevronDown size={13} /> View all {sessions.length} sessions</>
+              <><ChevronDown size={13} /> View all {filteredSessions.length} sessions</>
             )}
           </button>
         )}
