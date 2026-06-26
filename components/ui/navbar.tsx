@@ -3,9 +3,11 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, Keyboard } from "lucide-react";
+import { Menu, X, Keyboard, User, LayoutDashboard, Settings, LogOut } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/utils";
+import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { createClient } from "@/lib/supabase/client";
 
 const NAV_LINKS = [
   { href: "/test", label: "Practice" },
@@ -25,7 +27,6 @@ export function Navbar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  // Close mobile menu on route change
   React.useEffect(() => {
     setMobileOpen(false);
   }, [pathname]);
@@ -77,9 +78,10 @@ export function Navbar() {
             ))}
           </ul>
 
-          {/* Right side: theme toggle only */}
+          {/* Right side */}
           <div className="flex items-center gap-2">
             <ThemeToggle />
+            <UserMenu />
 
             {/* Mobile toggle */}
             <button
@@ -123,5 +125,103 @@ export function Navbar() {
         </div>
       </div>
     </header>
+  );
+}
+
+// ── User avatar + dropdown ────────────────────────────────────────────────────
+function UserMenu() {
+  const [email, setEmail] = React.useState<string | null>(null);
+  const [open, setOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => {
+      setEmail(data.user?.email ?? null);
+    });
+  }, []);
+
+  const initial = email ? email[0].toUpperCase() : null;
+
+  const handleSignOut = async () => {
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    window.location.href = "/login";
+  };
+
+  return (
+    <DropdownMenu.Root open={open} onOpenChange={setOpen}>
+      <DropdownMenu.Trigger asChild>
+        <button
+          id="user-menu-trigger"
+          aria-label="User menu"
+          className={cn(
+            "w-8 h-8 rounded-full border flex items-center justify-center text-xs font-mono font-semibold transition-colors focus-ring",
+            open
+              ? "border-foreground bg-foreground text-background"
+              : "border-border bg-card text-muted-foreground hover:border-muted-foreground hover:text-foreground"
+          )}
+        >
+          {initial ? initial : <User size={14} />}
+        </button>
+      </DropdownMenu.Trigger>
+
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          sideOffset={8}
+          align="end"
+          className="z-50 min-w-[210px] rounded border border-border bg-card shadow-lg py-1 outline-none"
+        >
+          {/* Signed-in email header */}
+          {email && (
+            <div className="px-3 py-2.5 border-b border-border mb-1">
+              <p className="text-[10px] eyebrow mb-0.5">Signed in as</p>
+              <p className="text-xs font-mono text-foreground truncate">{email}</p>
+            </div>
+          )}
+
+          <DropdownMenu.Item asChild>
+            <Link
+              href="/dashboard"
+              className="flex items-center gap-2.5 px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer outline-none"
+            >
+              <LayoutDashboard size={14} />
+              Dashboard
+            </Link>
+          </DropdownMenu.Item>
+
+          <DropdownMenu.Item asChild>
+            <Link
+              href="/settings"
+              className="flex items-center gap-2.5 px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer outline-none"
+            >
+              <Settings size={14} />
+              Settings &amp; Data Rights
+            </Link>
+          </DropdownMenu.Item>
+
+          <DropdownMenu.Separator className="my-1 h-px bg-border" />
+
+          {email ? (
+            <DropdownMenu.Item
+              onSelect={handleSignOut}
+              className="flex items-center gap-2.5 px-3 py-2 text-sm text-destructive hover:bg-destructive/10 transition-colors cursor-pointer outline-none"
+            >
+              <LogOut size={14} />
+              Sign out
+            </DropdownMenu.Item>
+          ) : (
+            <DropdownMenu.Item asChild>
+              <Link
+                href="/login"
+                className="flex items-center gap-2.5 px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer outline-none"
+              >
+                <User size={14} />
+                Sign in
+              </Link>
+            </DropdownMenu.Item>
+          )}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
   );
 }
