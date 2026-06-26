@@ -248,3 +248,77 @@ export async function logoutAction(): Promise<void> {
   revalidatePath("/", "layout");
   redirect("/");
 }
+
+// ── Forgot Password — Send reset email ────────────────────────
+
+export async function sendPasswordResetAction(
+  _prevState: AuthState,
+  formData: FormData
+): Promise<AuthState> {
+  const headersList = await headers();
+  const ip = getIP(headersList);
+
+  const rl = checkAuthRateLimit(ip);
+  if (!rl.success) {
+    return { error: "Too many attempts. Please try again in 15 minutes." };
+  }
+
+  const email = (formData.get("email") as string | null)?.trim().toLowerCase();
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { fieldErrors: { email: ["Please enter a valid email address."] } };
+  }
+
+  const supabase = await createClient();
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${appUrl}/auth/callback?next=/reset-password`,
+  });
+
+  if (error) {
+    console.error("[sendPasswordResetAction] error:", error.message);
+    // Don't reveal if email exists — always show success
+  }
+
+  // Always return success to prevent email enumeration attacks
+  return {
+    success: true,
+    email,
+  };
+}
+
+// ── Reset Password — Set new password ─────────────────────────
+
+export async function resetPasswordAction(
+  _prevState: AuthState,
+  formData: FormData
+): Promise<AuthState> {
+  const password = formData.get("password") as string | null;
+  const confirm = formData.get("confirmPassword") as string | null;
+
+  if (!password || !confirm) {
+    return { error: "Please fill in all fields." };
+  }
+
+  if (password !== confirm) {
+    return { fieldErrors: { confirmPassword: ["Passwords do not match."] } };
+  }
+
+  const policyResult = validatePassword(password);
+  if (!policyResult.valid) {
+    return { fieldErrors: { password: policyResult.errors } };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({ password });
+
+  if (error) {
+    console.error("[resetPasswordAction] error:", error.message);
+    if (error.message.includes("session")) {
+      return { error: "Your reset link has expired. Please request a new one." };
+    }
+    return { error: "Failed to update password. Please try again." };
+  }
+
+  return { success: true };
+}
