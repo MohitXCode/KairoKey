@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
+import { getAdminSession } from "@/lib/admin/session";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -7,26 +7,20 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *
  * Permanently and completely removes a user:
  *
- * 1. Explicit DB wipe (in order to respect FKs):
+ * 1. Explicit DB wipe in FK order:
  *    monthly_stats -> typing_sessions -> profiles
  * 2. auth.users hard delete (also frees the email for re-signup)
  *
- * The explicit wipe before auth delete guarantees zero orphaned rows
- * even if any FK is missing ON DELETE CASCADE.
- *
- * After deletion the user CAN sign up again with the same email.
- *
- * Protected: requires valid admin_session cookie.
+ * Protected: requires valid kk_admin_session cookie (AES-256-GCM encrypted).
  * Guard: cannot delete the admin account itself.
  */
 export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  // Verify admin session
-  const cookieStore = await cookies();
-  const adminSession = cookieStore.get("admin_session")?.value;
-  if (!adminSession || adminSession !== process.env.ADMIN_SESSION_SECRET) {
+  // Verify admin session using the shared session lib
+  const session = await getAdminSession();
+  if (!session || !session.totpVerified) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -55,7 +49,7 @@ export async function DELETE(
 
   const email = targetUser.user.email;
 
-  // Step 1: Explicit data wipe — ensures full storage reclaim
+  // Step 1: Explicit data wipe — guarantees full storage reclaim
   // Delete in dependency order (children before parents)
   const tables = ["monthly_stats", "typing_sessions", "profiles"] as const;
   for (const table of tables) {
@@ -64,13 +58,12 @@ export async function DELETE(
       .delete()
       .eq("user_id", userId);
     if (delErr) {
-      // Log but don't abort — table may not exist or row may already be gone
       console.warn(`[admin/delete] Could not wipe ${table} for ${userId}:`, delErr.message);
     }
   }
 
   // Step 2: Delete from auth.users
-  // This frees the email so the user CAN sign up again with the same email.
+  // Frees the email so the user CAN sign up again with the same email.
   const { error: authErr } = await admin.auth.admin.deleteUser(userId);
 
   if (authErr) {
