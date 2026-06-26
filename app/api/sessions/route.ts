@@ -102,9 +102,9 @@ export async function POST(request: NextRequest) {
       .select("id")
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
-      .limit(50);
+      .limit(20);
 
-    if (recentIds && recentIds.length === 50) {
+    if (recentIds && recentIds.length === 20) {
       // Only prune once we have at least 50 sessions (no-op before that)
       const keepIds = (recentIds as { id: string }[]).map((r) => r.id);
       // PostgREST NOT IN format: (uuid1,uuid2,...) — no quotes around UUIDs
