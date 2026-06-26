@@ -106,15 +106,14 @@ async function fetchChunk(
       ? "casual"
       : typingMode;
 
-  // For streaming mode every chunk is fixed at ~80 words
-  // For no-time-limit (single passage), scale to duration
+  // Streaming chunks always request exactly CHUNK_WORDS words — never send
+  // durationSeconds here or the API will scale up and generate too much.
+  // durationSeconds is only used for non-streaming (single-passage) sessions.
   const body: Record<string, unknown> = {
     mode: apiMode,
     language: language ?? "javascript",
-    chunkWords: CHUNK_WORDS,
+    chunkWords: CHUNK_WORDS,   // ← always 80 words, regardless of timeLimit
   };
-  if (durationSeconds !== null) body.durationSeconds = durationSeconds;
-  if (!isFirstChunk) body.isSubsequentChunk = true; // hint to vary content
 
   const res = await fetch("/api/generate-corpus", {
     method: "POST",
