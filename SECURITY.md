@@ -4,7 +4,7 @@
 
 If you discover a security vulnerability in KairoKey, please report it responsibly:
 
-- **Email**: security@kairokey.app
+- **Email**: mohitxcode@gmail.com
 - **Do NOT** open a public GitHub issue for security vulnerabilities.
 - You will receive a response within 48 hours.
 - We follow coordinated disclosure — we'll work with you to fix and disclose responsibly.
