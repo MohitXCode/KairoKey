@@ -87,6 +87,39 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No session returned" }, { status: 500 });
   }
 
+  // ── Storage optimisation: keep keystroke_log only for last 50 sessions ──
+  // Permanently stored: wpm, accuracy, duration_ms, char_count,
+  //                     category_latency, finger_latency, coach_summary
+  // Pruned after 50 sessions: keystroke_log (the big JSON array)
+  //
+  // We null out keystroke_log on all sessions for this user that are NOT
+  // in the 50 most recent by created_at. Fire-and-forget — a failure here
+  // does not fail the request.
+  try {
+    // Fetch IDs of the 50 most recent sessions to keep their keystroke_log
+    const { data: recentIds } = await (supabase as any)
+      .from("typing_sessions")
+      .select("id")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    if (recentIds && recentIds.length === 50) {
+      // Only prune once we have at least 50 sessions (no-op before that)
+      const keepIds = (recentIds as { id: string }[]).map((r) => r.id);
+      // PostgREST NOT IN format: (uuid1,uuid2,...) — no quotes around UUIDs
+      const keepTuple = `(${keepIds.join(",")})`;
+      await (supabase as any)
+        .from("typing_sessions")
+        .update({ keystroke_log: null })
+        .eq("user_id", user.id)
+        .not("id", "in", keepTuple)
+        .not("keystroke_log", "is", null); // skip rows already pruned
+    }
+  } catch {
+    // Non-fatal — prune failure never blocks the session save response
+  }
+
   return NextResponse.json({ id: session.id, success: true });
 }
 
