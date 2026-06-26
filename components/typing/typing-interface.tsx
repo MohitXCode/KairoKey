@@ -215,7 +215,10 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
       passage,
       mode: typingMode,
       onComplete: async (res: SessionResult) => {
-        // Only fires in non-streaming (single passage) mode
+        // In streaming mode, this fires when a chunk ends — NOT the real session end.
+        // The real end is handled by the timeLeft===0 effect below.
+        // Only act here for non-streaming sessions.
+        if (useStreamingMode) return;
         if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
         fetch("/api/sessions", {
           method: "POST",

@@ -29,6 +29,8 @@ export function useTypingSession({
 }: UseTypingSessionOptions) {
   const engineRef = useRef<KeystrokeEngine | null>(null);
   const statsIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Keep a ref to current status so callbacks always see the latest value
+  const statusRef = useRef<TypingStatus>("idle");
 
   const [state, setState] = useState<TypingSessionState>({
     status: "idle",
@@ -71,10 +73,10 @@ export function useTypingSession({
       // Extension — append only the new tail, preserve all session state
       engine.extendPassage(passage.slice(currentPassage.length));
 
-      // If the session ended exactly at the chunk boundary (user finished chunk 1
-      // before chunk 2 arrived), resume it so typing can continue seamlessly.
+      // Resume session if it completed at the chunk boundary
       setState((prev) => {
         if (prev.status === "completed") {
+          statusRef.current = "active";
           return { ...prev, status: "active", result: null };
         }
         return prev;
@@ -87,6 +89,7 @@ export function useTypingSession({
     }
 
     // Full replacement — reset everything
+    statusRef.current = "idle";
     engineRef.current = new KeystrokeEngine(passage);
     setState({
       status: "idle",
@@ -107,14 +110,18 @@ export function useTypingSession({
       const engine = engineRef.current;
       if (!engine || !passage) return;
 
+      const currentStatus = statusRef.current;
+
       // Start engine on first keystroke
-      if (state.status === "idle") {
+      if (currentStatus === "idle") {
         engine.start();
+        statusRef.current = "active";
         setState((prev) => ({ ...prev, status: "active" }));
         startStatsInterval();
       }
 
-      if (state.status !== "active") return;
+      // After resume from extension, status may have just become "active" via ref
+      if (statusRef.current !== "active") return;
 
       if (key === "Backspace") {
         engine.processBackspace();
@@ -133,6 +140,7 @@ export function useTypingSession({
       if (engine.isFinished) {
         stopStatsInterval();
         const result = engine.complete();
+        statusRef.current = "completed";
         setState((prev) => ({
           ...prev,
           status: "completed",
@@ -149,14 +157,15 @@ export function useTypingSession({
         }));
       }
     },
-    [passage, state.status, startStatsInterval, stopStatsInterval, onComplete]
+    [passage, startStatsInterval, stopStatsInterval, onComplete]
   );
 
   const forceComplete = useCallback(() => {
     const engine = engineRef.current;
-    if (!engine || state.status !== "active") return;
+    if (!engine || statusRef.current !== "active") return;
     stopStatsInterval();
     const result = engine.complete();
+    statusRef.current = "completed";
     setState((prev) => ({
       ...prev,
       status: "completed",
@@ -165,10 +174,11 @@ export function useTypingSession({
       result,
     }));
     onComplete?.(result);
-  }, [state.status, stopStatsInterval, onComplete]);
+  }, [stopStatsInterval, onComplete]);
 
   const reset = useCallback(() => {
     stopStatsInterval();
+    statusRef.current = "idle";
     if (passage) {
       engineRef.current = new KeystrokeEngine(passage);
     }
