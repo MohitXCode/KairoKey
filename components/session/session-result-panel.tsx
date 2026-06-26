@@ -549,25 +549,54 @@ export function SessionResultPanel({ result, mode, onRetry }: SessionResultPanel
           </div>
         </div>
 
-        {/* Grade badge — styled to match site design DNA */}
-        <div className="flex flex-col items-center gap-2">
+        {/* Grade badge — premium aesthetic */}
+        <div className="flex flex-col items-center gap-3">
+          {/* Outer glow ring */}
           <div
-            className="w-14 h-14 rounded-xl flex items-center justify-center font-mono font-bold text-3xl"
+            className="relative flex items-center justify-center"
             style={{
-              color: grade.color,
-              border: `1.5px solid ${grade.color}`,
-              boxShadow: `0 0 18px ${grade.glow}`,
-              background: "hsl(var(--card))",
+              filter: `drop-shadow(0 0 14px ${grade.color})`,
             }}
           >
-            {grade.grade}
+            {/* Animated ring */}
+            <div
+              className="absolute inset-0 rounded-2xl"
+              style={{
+                border: `1px solid ${grade.color}`,
+                opacity: 0.35,
+                transform: "scale(1.18)",
+                borderRadius: "18px",
+                animation: "grade-ring-pulse 2.4s ease-in-out infinite",
+              }}
+            />
+            {/* Main tile */}
+            <div
+              className="w-16 h-16 rounded-2xl flex items-center justify-center font-mono font-black"
+              style={{
+                fontSize: "2.2rem",
+                color: grade.color,
+                border: `1.5px solid ${grade.color}88`,
+                background: `radial-gradient(ellipse at center, ${grade.glow} 0%, hsl(var(--card)) 75%)`,
+                boxShadow: `inset 0 1px 0 ${grade.color}30, 0 0 0 1px ${grade.color}20`,
+                textShadow: `0 0 20px ${grade.color}`,
+              }}
+            >
+              {grade.grade}
+            </div>
           </div>
-          <span
-            className="text-xs font-mono tracking-widest uppercase"
-            style={{ color: grade.color, opacity: 0.85, letterSpacing: "0.12em" }}
+
+          {/* Label pill */}
+          <div
+            className="px-3 py-0.5 rounded-full font-mono text-[10px] tracking-widest uppercase"
+            style={{
+              color: grade.color,
+              border: `1px solid ${grade.color}55`,
+              background: `${grade.glow}`,
+              letterSpacing: "0.14em",
+            }}
           >
             {grade.label}
-          </span>
+          </div>
         </div>
       </div>
 
