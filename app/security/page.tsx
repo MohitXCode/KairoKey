@@ -87,8 +87,8 @@ export default function SecurityPage() {
             <p className="text-muted-foreground leading-relaxed">
               If you discover a security issue, please report it responsibly — do not open
               a public GitHub issue. Contact us at{" "}
-              <a href="mailto:security@kairokey.app" className="underline hover:text-foreground transition-colors">
-                security@kairokey.app
+              <a href="mailto:mohitxcode@gmail.com" className="underline hover:text-foreground transition-colors">
+                mohitxcode@gmail.com
               </a>
               . We follow coordinated disclosure and aim to respond within 48 hours.
             </p>
