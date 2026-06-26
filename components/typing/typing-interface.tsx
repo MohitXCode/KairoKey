@@ -7,7 +7,7 @@ import React, {
   useCallback,
   useMemo,
 } from "react";
-import { RotateCcw, Loader2, Volume2, VolumeX, Info, Timer, Clock } from "lucide-react";
+import { RotateCcw, Loader2, Volume2, VolumeX, Info, Timer, Clock, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useTypingSession } from "@/hooks/use-typing-session";
@@ -31,6 +31,13 @@ const TIME_PRESETS = [
   { label: "5 min",  seconds: 300 },
   { label: "Custom", seconds: null },
 ] as const;
+
+// Sessions >= this many seconds use paged mode
+const PAGED_THRESHOLD = 600; // 10 minutes
+
+// How many chars ahead of end we prefetch the next page
+// We watch "position >= passage.length - PREFETCH_CHARS_BEFORE_END"
+const PREFETCH_CHARS_BEFORE_END = 200;
 
 // ── Voice narration hook ──────────────────────────────────────
 function useVoiceNarration(text: string, enabled: boolean) {
@@ -72,23 +79,75 @@ function formatTime(seconds: number) {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
+// ── Fetch a single corpus page ────────────────────────────────
+async function fetchCorpusPage(
+  typingMode: string,
+  topic: string | undefined,
+  language: string | undefined,
+  durationSeconds: number | null
+): Promise<{ text: string; offline?: boolean }> {
+  if (typingMode === "topic" && topic) {
+    const res = await fetch("/api/topic-corpus", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic }),
+    });
+    if (!res.ok) throw new Error("Topic fetch failed");
+    const data = await res.json() as { text: string; sources?: unknown[] };
+    return { text: data.text };
+  }
+
+  const apiMode =
+    typingMode === "topic" || typingMode === "interview" ||
+    typingMode === "compose" || typingMode === "ghost"
+      ? "casual"
+      : typingMode;
+
+  const res = await fetch("/api/generate-corpus", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      mode: apiMode,
+      language: language ?? "javascript",
+      ...(durationSeconds !== null && { durationSeconds }),
+    }),
+  });
+  if (!res.ok) throw new Error("Corpus fetch failed");
+  const data = await res.json() as { text: string; source?: string };
+  return { text: data.text, offline: data.source === "fallback" };
+}
+
 // ── Main component ─────────────────────────────────────────────
 export function TypingInterface({ mode, topic, language }: TypingInterfaceProps) {
-  const [passage, setPassage] = useState("");
-  const [sources, setSources] = useState<Array<{ title: string; url: string }>>([]);
+  // ── Pages state ─────────────────────────────────────────────
+  const [pages, setPages] = useState<string[]>([]);
+  const [pageIndex, setPageIndex] = useState(0);
   const [loadState, setLoadState] = useState<LoadState>("idle");
+  const [isPrefetching, setIsPrefetching] = useState(false);
+  const prefetchedRef = useRef<Set<number>>(new Set()); // page indices we've already prefetched
+
+  // ── Sources (topic mode) ─────────────────────────────────────
+  const [sources, setSources] = useState<Array<{ title: string; url: string }>>([]);
+  const [isOffline, setIsOffline] = useState(false);
+
+  // ── Voice ────────────────────────────────────────────────────
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const [isOffline, setIsOffline] = useState(false);
 
-  // ── Time mode state ──────────────────────────────────────────
-  // null = no time limit (passage-completion mode)
+  // ── Time state ───────────────────────────────────────────────
   const [timeLimit, setTimeLimit] = useState<number | null>(null);
   const [timeLeft, setTimeLeft] = useState<number | null>(null);
   const [customMinutes, setCustomMinutes] = useState("2");
   const [showCustomInput, setShowCustomInput] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  // ── Accumulated stats across pages ──────────────────────────
+  // We sum up charCount, duration, errors across all completed pages
+  const accStatsRef = useRef({ totalChars: 0, totalMs: 0, totalErrors: 0, pageResults: [] as SessionResult[] });
+
+  // ── Page transition flash ────────────────────────────────────
+  const [pageFlash, setPageFlash] = useState<string | null>(null);
 
   const typingMode = (
     ["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose", "ghost"].includes(mode)
@@ -96,85 +155,135 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
       : "code"
   ) as TypingMode;
 
-  // ── Passage loading ─────────────────────────────────────────
-  const loadPassage = useCallback(async () => {
+  const isPagedMode = timeLimit !== null && timeLimit >= PAGED_THRESHOLD;
+
+  // current passage is the current page text
+  const passage = pages[pageIndex] ?? "";
+
+  // ── Load first page ──────────────────────────────────────────
+  const loadFirstPage = useCallback(async () => {
     setLoadState("loading");
+    setPages([]);
+    setPageIndex(0);
+    prefetchedRef.current = new Set();
+    accStatsRef.current = { totalChars: 0, totalMs: 0, totalErrors: 0, pageResults: [] };
+
     try {
-      if (typingMode === "topic" && topic) {
-        const res = await fetch("/api/topic-corpus", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ topic }),
-        });
-        if (!res.ok) throw new Error("Topic fetch failed");
-        const data = await res.json() as { text: string; sources?: Array<{ title: string; url: string }> };
-        setPassage(data.text);
-        setSources(data.sources ?? []);
-      } else {
-        const res = await fetch("/api/generate-corpus", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            mode: typingMode === "topic" || typingMode === "interview" || typingMode === "compose" || typingMode === "ghost"
-              ? "casual"
-              : typingMode,
-            language: language ?? "javascript",
-          }),
-        });
-        if (!res.ok) throw new Error("Corpus fetch failed");
-        const data = await res.json() as { text: string; source?: string };
-        setPassage(data.text);
-        if (data.source === "fallback") setIsOffline(true);
-      }
+      const { text, offline } = await fetchCorpusPage(typingMode, topic, language, timeLimit);
+      setPages([text]);
+      if (offline) setIsOffline(true);
       setLoadState("ready");
     } catch {
       setLoadState("error");
     }
-  }, [typingMode, topic, language]);
+  }, [typingMode, topic, language, timeLimit]);
 
   useEffect(() => {
-    loadPassage();
-  }, [loadPassage]);
+    loadFirstPage();
+  }, [loadFirstPage]);
 
-  // ── Typing session ──────────────────────────────────────────
+  // ── Typing session hook ──────────────────────────────────────
+  // Passing `passage` means the hook auto-resets when passage changes (new page)
   const { status, position, wpm, accuracy, result, handleKeyPress, forceComplete, reset } =
     useTypingSession({
       passage,
       mode: typingMode,
       onComplete: async (res: SessionResult) => {
-        // Stop timer when session completes (passage finished before time)
-        if (timerRef.current) {
-          clearInterval(timerRef.current);
-          timerRef.current = null;
+        // Page completed naturally (user typed to the end) — only happens in no-time-limit mode
+        // In timed mode we use forceComplete; in paged mode we advance pages instead.
+        if (!isPagedMode) {
+          // Stop timer
+          if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+
+          // Save session
+          fetch("/api/sessions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              mode: typingMode,
+              wpm: res.wpm,
+              accuracy: res.accuracy,
+              duration_ms: res.durationMs,
+              char_count: res.charCount,
+              keystroke_log: res.keystrokeLog,
+              category_latency: res.categoryLatency,
+              finger_latency: res.fingerLatency,
+              topic,
+            }),
+          }).catch(() => {});
         }
-        // Fire-and-forget — save session to API
-        fetch("/api/sessions", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            mode: typingMode,
-            wpm: res.wpm,
-            accuracy: res.accuracy,
-            duration_ms: res.durationMs,
-            char_count: res.charCount,
-            keystroke_log: res.keystrokeLog,
-            category_latency: res.categoryLatency,
-            finger_latency: res.fingerLatency,
-            topic,
-          }),
-        }).catch(() => {/* ignore — offline queue handles this */});
       },
     });
 
+  // ── Prefetch next page when approaching end ──────────────────
+  useEffect(() => {
+    if (!isPagedMode) return;
+    if (status !== "active") return;
+    if (!passage) return;
+    const nextPage = pageIndex + 1;
+    if (prefetchedRef.current.has(nextPage)) return;
+    // Trigger when 200 chars from end
+    if (position < passage.length - PREFETCH_CHARS_BEFORE_END) return;
+
+    prefetchedRef.current.add(nextPage);
+    setIsPrefetching(true);
+    fetchCorpusPage(typingMode, topic, language, timeLimit)
+      .then(({ text, offline }) => {
+        setPages((prev) => {
+          const next = [...prev];
+          next[nextPage] = text;
+          return next;
+        });
+        if (offline) setIsOffline(true);
+      })
+      .catch(() => {
+        // Prefetch failed — will retry on advance
+        prefetchedRef.current.delete(nextPage);
+      })
+      .finally(() => setIsPrefetching(false));
+  }, [position, passage, pageIndex, isPagedMode, status, typingMode, topic, language, timeLimit]);
+
+  // ── Auto-advance pages when user finishes current page ───────
+  useEffect(() => {
+    if (!isPagedMode) return;
+    if (status !== "completed") return;
+    if (timeLeft === 0) return; // timer ended — don't advance
+
+    const nextIndex = pageIndex + 1;
+
+    // Accumulate stats from this page
+    if (result) {
+      accStatsRef.current.pageResults.push(result);
+      accStatsRef.current.totalChars += result.charCount;
+      accStatsRef.current.totalMs += result.durationMs;
+      accStatsRef.current.totalErrors += result.keystrokeLog.filter((k) => !k.correct).length;
+    }
+
+    // Show page flash
+    setPageFlash(`Page ${nextIndex + 1}`);
+    setTimeout(() => setPageFlash(null), 1200);
+
+    // If next page not ready yet — fetch it now (fallback for prefetch miss)
+    if (!pages[nextIndex]) {
+      fetchCorpusPage(typingMode, topic, language, timeLimit)
+        .then(({ text }) => {
+          setPages((prev) => { const n = [...prev]; n[nextIndex] = text; return n; });
+          setPageIndex(nextIndex);
+        })
+        .catch(() => {});
+    } else {
+      setPageIndex(nextIndex);
+    }
+    // Passage change automatically resets the session hook
+  }, [status, isPagedMode, timeLeft]);
+
   // ── Start countdown when typing begins ──────────────────────
-  // We watch for status switching idle→active and start the interval then.
   const prevStatusRef = useRef(status);
   useEffect(() => {
     const wasIdle = prevStatusRef.current === "idle";
     prevStatusRef.current = status;
 
     if (wasIdle && status === "active" && timeLimit !== null) {
-      // Start countdown
       setTimeLeft(timeLimit);
       if (timerRef.current) clearInterval(timerRef.current);
       timerRef.current = setInterval(() => {
@@ -194,8 +303,51 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   useEffect(() => {
     if (timeLeft === 0 && status === "active") {
       forceComplete();
+
+      // Save aggregated session for paged mode
+      if (isPagedMode) {
+        const allResults = [...accStatsRef.current.pageResults];
+        // Include partial current page stats from the hook result when it resolves
+        // (forceComplete triggers onComplete in the hook which fires after this)
+      }
     }
-  }, [timeLeft, status, forceComplete]);
+  }, [timeLeft, status, forceComplete, isPagedMode]);
+
+  // ── Save paged session when it completes (time ran out) ──────
+  const pagedSessionSavedRef = useRef(false);
+  useEffect(() => {
+    if (!isPagedMode) return;
+    if (timeLeft !== 0) return;
+    if (status !== "completed") return;
+    if (pagedSessionSavedRef.current) return;
+    pagedSessionSavedRef.current = true;
+
+    const allResults = accStatsRef.current.pageResults;
+    if (result) allResults.push(result);
+
+    if (allResults.length === 0) return;
+
+    const totalChars = allResults.reduce((s, r) => s + r.charCount, 0);
+    const totalMs = allResults.reduce((s, r) => s + r.durationMs, 0);
+    const avgWpm = allResults.reduce((s, r) => s + r.wpm, 0) / allResults.length;
+    const avgAcc = allResults.reduce((s, r) => s + r.accuracy, 0) / allResults.length;
+
+    fetch("/api/sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        mode: typingMode,
+        wpm: Math.round(avgWpm),
+        accuracy: Math.round(avgAcc * 10) / 10,
+        duration_ms: totalMs,
+        char_count: totalChars,
+        keystroke_log: allResults.flatMap((r) => r.keystrokeLog),
+        category_latency: allResults[allResults.length - 1]?.categoryLatency ?? {},
+        finger_latency: allResults[allResults.length - 1]?.fingerLatency ?? {},
+        topic,
+      }),
+    }).catch(() => {});
+  }, [isPagedMode, timeLeft, status, result, typingMode, topic]);
 
   // ── Cleanup timer on unmount ─────────────────────────────────
   useEffect(() => {
@@ -207,26 +359,25 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   // ── Keyboard capture ────────────────────────────────────────
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (status === "completed" && isPagedMode) return; // paged: let auto-advance handle it
       if (status === "completed") return;
       if (loadState !== "ready") return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === "Tab") { e.preventDefault(); return; }
       if (e.key === "Escape") return;
       e.preventDefault();
-      // Map Enter → "\n" to match newline chars in the passage
       handleKeyPress(e.key === "Enter" ? "\n" : e.key);
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [status, loadState, handleKeyPress]);
+  }, [status, loadState, handleKeyPress, isPagedMode]);
 
-  // Focus the container on mount
   useEffect(() => {
     containerRef.current?.focus();
-  }, [loadState]);
+  }, [loadState, pageIndex]);
 
-  // ── Voice narration ─────────────────────────────────────────
+  // ── Voice ────────────────────────────────────────────────────
   const { supported: voiceSupported, speaking, speak, stop, rate, setRate } =
     useVoiceNarration(passage, voiceEnabled);
 
@@ -262,21 +413,18 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     });
   }, [passage, position, result]);
 
-  // ── Handle result/reset ──────────────────────────────────────
+  // ── Reset ────────────────────────────────────────────────────
   const handleReset = useCallback(() => {
-    // Stop any running timer
-    if (timerRef.current) {
-      clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
+    if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
     setTimeLeft(null);
-    reset();
     setSources([]);
     setIsOffline(false);
-    loadPassage();
-  }, [reset, loadPassage]);
+    setPageFlash(null);
+    pagedSessionSavedRef.current = false;
+    loadFirstPage();
+  }, [loadFirstPage]);
 
-  // ── Time preset selection ────────────────────────────────────
+  // ── Time preset selection ─────────────────────────────────────
   const handlePresetSelect = useCallback((seconds: number | null) => {
     if (seconds === null) {
       setShowCustomInput(true);
@@ -309,7 +457,6 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     ghost: "Ghost Race",
   };
 
-  // ── Timer urgency color ──────────────────────────────────────
   const timerColor =
     timeLeft !== null && timeLeft <= 10
       ? "text-destructive font-bold"
@@ -317,7 +464,12 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
       ? "text-[--warning-text]"
       : "text-foreground";
 
-  if (status === "completed" && result) {
+  // ── Completed state (non-paged, or paged+timer=0) ────────────
+  const showResult =
+    status === "completed" && result &&
+    (!isPagedMode || timeLeft === 0);
+
+  if (showResult && result) {
     return (
       <div className="container-main py-12">
         <SessionResultPanel
@@ -340,7 +492,6 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
             <span className="eyebrow">Time Limit</span>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            {/* No limit option */}
             <button
               onClick={() => { setTimeLimit(null); setTimeLeft(null); setShowCustomInput(false); }}
               className={cn(
@@ -353,7 +504,6 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
               No limit
             </button>
 
-            {/* Preset buttons */}
             {TIME_PRESETS.map((preset) => {
               const isActive = preset.seconds !== null
                 ? timeLimit === preset.seconds && !showCustomInput
@@ -374,7 +524,6 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
               );
             })}
 
-            {/* Custom input (inline) */}
             {showCustomInput && (
               <div className="flex items-center gap-1.5 animate-fade-up">
                 <input
@@ -399,11 +548,13 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
             )}
           </div>
 
-          {/* Confirm label */}
           {timeLimit !== null && (
             <p className="text-xs text-muted-foreground font-mono">
               <Clock size={11} className="inline mr-1 opacity-60" />
               Timer starts on your first keystroke · Session ends when time runs out
+              {isPagedMode && (
+                <span className="ml-2 text-[--warning-text]">· Long session — content loads page by page</span>
+              )}
             </p>
           )}
         </div>
@@ -420,10 +571,19 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
               {topic}
             </span>
           )}
-          {/* Active time limit badge */}
+          {/* Time limit badge (idle) */}
           {timeLimit !== null && status === "idle" && (
             <span className="text-xs font-mono text-muted-foreground border border-border rounded px-2 py-0.5">
               {formatTime(timeLimit)}
+            </span>
+          )}
+          {/* Page indicator (paged mode, active) */}
+          {isPagedMode && status === "active" && pages.length > 0 && (
+            <span className="flex items-center gap-1 text-xs font-mono text-muted-foreground border border-border rounded px-2 py-0.5">
+              Page {pageIndex + 1}
+              {isPrefetching && (
+                <Loader2 size={10} className="animate-spin ml-1" aria-label="Loading next page" />
+              )}
             </span>
           )}
         </div>
@@ -431,7 +591,6 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         {/* Real-time stats + countdown */}
         {status === "active" && (
           <div className="flex items-center gap-6">
-            {/* Countdown */}
             {timeLeft !== null && (
               <div className="text-center">
                 <div className={cn("font-mono font-semibold text-lg tabular-nums", timerColor)}>
@@ -452,7 +611,6 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         )}
 
         <div className="flex items-center gap-2">
-          {/* Voice toggle — topic mode only */}
           {typingMode === "topic" && voiceSupported && (
             <button
               onClick={() => {
@@ -489,6 +647,16 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         </div>
       )}
 
+      {/* Page transition flash */}
+      {pageFlash && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center pointer-events-none">
+          <div className="flex items-center gap-2 bg-foreground text-background px-6 py-3 rounded-lg font-mono text-lg font-semibold shadow-xl animate-in fade-in zoom-in-95 duration-200">
+            <ChevronRight size={18} />
+            {pageFlash}
+          </div>
+        </div>
+      )}
+
       {/* Typing surface */}
       <div
         ref={containerRef}
@@ -517,7 +685,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
           <div className="text-sm text-destructive">
             Failed to load passage.{" "}
             <button
-              onClick={loadPassage}
+              onClick={loadFirstPage}
               className="underline hover:no-underline"
             >
               Try again
