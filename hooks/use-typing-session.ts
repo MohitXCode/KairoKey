@@ -48,6 +48,19 @@ export function useTypingSession({
     if (engine && passage.startsWith(currentPassage) && passage.length > currentPassage.length) {
       // Extension — append only the new tail, preserve all session state
       engine.extendPassage(passage.slice(currentPassage.length));
+
+      // If the session ended exactly at the chunk boundary (user finished chunk 1
+      // before chunk 2 arrived), resume it so typing can continue seamlessly.
+      setState((prev) => {
+        if (prev.status === "completed") {
+          return { ...prev, status: "active", result: null };
+        }
+        return prev;
+      });
+      // Restart the live stats ticker if it was stopped by the completion handler
+      if (!statsIntervalRef.current) {
+        startStatsInterval();
+      }
       return;
     }
 
@@ -64,7 +77,7 @@ export function useTypingSession({
     return () => {
       if (statsIntervalRef.current) clearInterval(statsIntervalRef.current);
     };
-  }, [passage]);
+  }, [passage, startStatsInterval]);
 
   // Real-time WPM/accuracy updates while typing
   const startStatsInterval = useCallback(() => {

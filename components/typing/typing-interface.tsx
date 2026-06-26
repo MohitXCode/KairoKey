@@ -170,8 +170,8 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     setIsFetchingChunk(true);
     try {
       const { text, offline } = await fetchChunk(typingMode, topic, language, timeLimit, isFirst);
-      // Separate chunks with a newline for readability
-      setPassage((prev) => (prev ? prev + "\n\n" + text : text));
+      // Join chunks with a single space — continuous flow, no Enter key needed between chunks
+      setPassage((prev) => (prev ? prev.trimEnd() + " " + text.trim() : text));
       if (offline) setIsOffline(true);
       chunkCountRef.current++;
     } catch {
