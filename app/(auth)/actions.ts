@@ -9,9 +9,10 @@ import { checkAuthRateLimit, checkSignupIPRateLimit, checkSignupEmailRateLimit, 
 import { validateEmail } from "@/lib/auth/email-validator";
 import { verifyTurnstile } from "@/lib/auth/turnstile";
 import { validatePassword } from "@/lib/password-policy";
-import { sendOTPEmail, sendWelcomeEmail } from "@/lib/email/resend";
+import { sendOTPEmail, sendWelcomeEmail, sendPasswordResetEmail } from "@/lib/email/resend";
 import { generateOTP, hashOTP, verifyOTP } from "@/lib/otp";
 import { encryptSession, decryptSession } from "@/lib/session-crypto";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 // ── Zod schemas ─────────────────────────────────────────────
 
@@ -249,7 +250,7 @@ export async function logoutAction(): Promise<void> {
   redirect("/");
 }
 
-// ── Forgot Password — Send reset email ────────────────────────
+// ── Forgot Password: generate signed token, send via Resend ──
 
 export async function sendPasswordResetAction(
   _prevState: AuthState,
@@ -268,33 +269,42 @@ export async function sendPasswordResetAction(
     return { fieldErrors: { email: ["Please enter a valid email address."] } };
   }
 
-  const supabase = await createClient();
+  const admin = createAdminClient();
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
-  const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${appUrl}/auth/callback?next=/reset-password`,
-  });
-
-  if (error) {
-    console.error("[sendPasswordResetAction] error:", error.message);
-    // Don't reveal if email exists — always show success
+  // Look up the user (if no account, we still show success — no enumeration)
+  const { data: { users }, error: listErr } = await admin.auth.admin.listUsers();
+  if (!listErr) {
+    const match = users.find((u) => u.email?.toLowerCase() === email);
+    if (match) {
+      // Build a signed reset token valid for 30 minutes
+      const token = encryptSession({
+        userId: match.id,
+        email: match.email,
+        expiresAt: Date.now() + 30 * 60 * 1000,
+      });
+      const resetUrl = `${appUrl}/reset-password?token=${encodeURIComponent(token)}`;
+      await sendPasswordResetEmail(email, resetUrl);
+    }
   }
 
-  // Always return success to prevent email enumeration attacks
-  return {
-    success: true,
-    email,
-  };
+  // Always succeed — prevents email enumeration
+  return { success: true, email };
 }
 
-// ── Reset Password — Set new password ─────────────────────────
+// ── Reset Password: verify signed token, update via admin client ──
 
 export async function resetPasswordAction(
   _prevState: AuthState,
   formData: FormData
 ): Promise<AuthState> {
+  const token = formData.get("token") as string | null;
   const password = formData.get("password") as string | null;
   const confirm = formData.get("confirmPassword") as string | null;
+
+  if (!token) {
+    return { error: "Invalid or missing reset link. Please request a new one." };
+  }
 
   if (!password || !confirm) {
     return { error: "Please fill in all fields." };
@@ -309,14 +319,22 @@ export async function resetPasswordAction(
     return { fieldErrors: { password: policyResult.errors } };
   }
 
-  const supabase = await createClient();
-  const { error } = await supabase.auth.updateUser({ password });
+  // Decrypt and verify the signed token
+  const payload = decryptSession(token);
+  if (!payload || typeof payload.userId !== "string" || typeof payload.expiresAt !== "number") {
+    return { error: "Invalid reset link. Please request a new one." };
+  }
+
+  if (Date.now() > payload.expiresAt) {
+    return { error: "This reset link has expired (30 min limit). Please request a new one." };
+  }
+
+  // Update password via admin client — no active session needed
+  const admin = createAdminClient();
+  const { error } = await admin.auth.admin.updateUserById(payload.userId, { password });
 
   if (error) {
-    console.error("[resetPasswordAction] error:", error.message);
-    if (error.message.includes("session")) {
-      return { error: "Your reset link has expired. Please request a new one." };
-    }
+    console.error("[resetPasswordAction] admin.updateUserById error:", error.message);
     return { error: "Failed to update password. Please try again." };
   }
 

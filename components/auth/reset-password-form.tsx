@@ -1,13 +1,12 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { resetPasswordAction, type AuthState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { validatePassword } from "@/lib/password-policy";
 import { cn } from "@/lib/utils";
-import { useState } from "react";
 import { CheckCircle } from "lucide-react";
 
 const STRENGTH_COLORS = {
@@ -23,7 +22,7 @@ const STRENGTH_WIDTHS = {
   "very-strong": "w-full",
 };
 
-export function ResetPasswordForm() {
+export function ResetPasswordForm({ token }: { token: string }) {
   const router = useRouter();
   const [state, formAction, isPending] = useActionState<AuthState, FormData>(
     resetPasswordAction,
@@ -34,7 +33,7 @@ export function ResetPasswordForm() {
 
   useEffect(() => {
     if (state.success) {
-      const t = setTimeout(() => router.push("/dashboard"), 2000);
+      const t = setTimeout(() => router.push("/login"), 2500);
       return () => clearTimeout(t);
     }
   }, [state.success, router]);
@@ -48,7 +47,7 @@ export function ResetPasswordForm() {
         <div>
           <p className="font-medium text-foreground mb-1">Password updated!</p>
           <p className="text-sm text-muted-foreground">
-            Redirecting you to your dashboard…
+            Redirecting you to sign in...
           </p>
         </div>
       </div>
@@ -57,6 +56,9 @@ export function ResetPasswordForm() {
 
   return (
     <form action={formAction} className="flex flex-col gap-4" noValidate>
+      {/* Pass the signed token as a hidden field */}
+      <input type="hidden" name="token" value={token} />
+
       {state.error && (
         <div className="callout callout-error text-sm" role="alert" aria-live="polite">
           {state.error}
