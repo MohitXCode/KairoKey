@@ -315,9 +315,18 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   // ── Keyboard capture ────────────────────────────────────────
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Never steal keystrokes from real input elements (e.g. the custom-minutes field)
-      const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA" || (e.target as HTMLElement)?.isContentEditable) return;
+      const target = e.target as HTMLElement;
+      // Allow keystrokes from the typing surface's own hidden input,
+      // but block them from any real form field the user is editing.
+      const isTypingSurface =
+        target === inputRef.current || target === containerRef.current;
+      if (!isTypingSurface) {
+        if (
+          target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.isContentEditable
+        ) return;
+      }
 
       if (status === "completed") return;
       if (loadState !== "ready") return;
