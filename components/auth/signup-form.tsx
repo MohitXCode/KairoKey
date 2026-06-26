@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useState, useRef } from "react";
+import Script from "next/script";
 import { sendOTPAction, verifyOTPAction, type AuthState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -114,6 +115,15 @@ function DetailsStep() {
           </ul>
         )}
       </div>
+
+      {/* Cloudflare Turnstile — managed mode, dark theme */}
+      {/* Auto-injects cf-turnstile-response hidden input before submission */}
+      <div
+        className="cf-turnstile"
+        data-sitekey={process.env.NEXT_PUBLIC_CF_TURNSTILE_SITE_KEY}
+        data-theme="dark"
+        data-size="flexible"
+      />
 
       <Button
         id="signup-send-otp"
@@ -273,5 +283,14 @@ function VerifyStep({ email }: { email: string }) {
 // ── Exported component ───────────────────────────────────────
 
 export function SignupForm() {
-  return <DetailsStep />;
+  return (
+    <>
+      {/* Load Turnstile script once, async */}
+      <Script
+        src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+        strategy="lazyOnload"
+      />
+      <DetailsStep />
+    </>
+  );
 }

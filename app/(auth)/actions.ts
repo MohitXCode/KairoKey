@@ -7,6 +7,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { checkAuthRateLimit, checkSignupIPRateLimit, checkSignupEmailRateLimit, getIP } from "@/lib/rate-limit";
 import { validateEmail } from "@/lib/auth/email-validator";
+import { verifyTurnstile } from "@/lib/auth/turnstile";
 import { validatePassword } from "@/lib/password-policy";
 import { sendOTPEmail, sendWelcomeEmail } from "@/lib/email/resend";
 import { generateOTP, hashOTP, verifyOTP } from "@/lib/otp";
@@ -83,7 +84,14 @@ export async function sendOTPAction(
   const headersList = await headers();
   const ip = getIP(headersList);
 
-  // ── Signup IP rate limit (3/IP/hr — stricter than login) ──
+  // ── Cloudflare Turnstile bot check (first, cheapest check) ──
+  const turnstileToken = formData.get("cf-turnstile-response") as string | null;
+  const turnstile = await verifyTurnstile(turnstileToken, ip);
+  if (!turnstile.success) {
+    return { error: turnstile.error ?? "Security check failed. Please refresh and try again." };
+  }
+
+  // ── Signup IP rate limit (3/IP/hr) ──
   const ipLimit = checkSignupIPRateLimit(ip);
   if (!ipLimit.success) {
     return { error: "Too many signup attempts from your network. Please try again in 1 hour." };
