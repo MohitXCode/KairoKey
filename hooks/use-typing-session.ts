@@ -38,6 +38,28 @@ export function useTypingSession({
     result: null,
   });
 
+  // Real-time WPM/accuracy updates while typing
+  const startStatsInterval = useCallback(() => {
+    if (statsIntervalRef.current) clearInterval(statsIntervalRef.current);
+    statsIntervalRef.current = setInterval(() => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      setState((prev) => ({
+        ...prev,
+        wpm: Math.round(engine.currentWPM),
+        accuracy: Math.round(engine.currentAccuracy),
+        position: engine.currentPosition,
+      }));
+    }, 500);
+  }, []);
+
+  const stopStatsInterval = useCallback(() => {
+    if (statsIntervalRef.current) {
+      clearInterval(statsIntervalRef.current);
+      statsIntervalRef.current = null;
+    }
+  }, []);
+
   // Initialize/reset engine when passage changes.
   // If the new passage is an EXTENSION of the current one, don't reset — just grow.
   useEffect(() => {
@@ -79,27 +101,6 @@ export function useTypingSession({
     };
   }, [passage, startStatsInterval]);
 
-  // Real-time WPM/accuracy updates while typing
-  const startStatsInterval = useCallback(() => {
-    if (statsIntervalRef.current) clearInterval(statsIntervalRef.current);
-    statsIntervalRef.current = setInterval(() => {
-      const engine = engineRef.current;
-      if (!engine) return;
-      setState((prev) => ({
-        ...prev,
-        wpm: Math.round(engine.currentWPM),
-        accuracy: Math.round(engine.currentAccuracy),
-        position: engine.currentPosition,
-      }));
-    }, 500);
-  }, []);
-
-  const stopStatsInterval = useCallback(() => {
-    if (statsIntervalRef.current) {
-      clearInterval(statsIntervalRef.current);
-      statsIntervalRef.current = null;
-    }
-  }, []);
 
   const handleKeyPress = useCallback(
     (key: string) => {
