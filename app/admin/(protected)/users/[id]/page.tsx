@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { getUserDetail } from "@/lib/admin/queries";
 import { ArrowLeft, Mail, Calendar, Clock, Zap, Target } from "lucide-react";
+import { DeleteUserButton } from "@/components/admin/delete-user-button";
 
 export const metadata: Metadata = { title: "User Detail | Admin | KairoKey" };
 export const dynamic = "force-dynamic";
@@ -211,6 +212,9 @@ export default async function UserDetailPage({
           </tbody>
         </table>
       </div>
+
+      {/* Danger zone — permanent account deletion */}
+      <DeleteUserButton userId={user.id} userEmail={user.email ?? ""} />
     </div>
   );
 }
