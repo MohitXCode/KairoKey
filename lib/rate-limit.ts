@@ -75,12 +75,30 @@ export function checkRateLimit({
  * Convenience wrappers for specific rate limit policies.
  */
 
-/** 5 attempts per IP per 15 minutes — auth routes */
+/** 5 attempts per IP per 15 minutes — auth routes (login + shared) */
 export function checkAuthRateLimit(ip: string): RateLimitResult {
   return checkRateLimit({
     key: `auth:${ip}`,
     limit: 5,
     windowSeconds: 15 * 60,
+  });
+}
+
+/** 3 attempts per IP per hour — signup only (stricter) */
+export function checkSignupIPRateLimit(ip: string): RateLimitResult {
+  return checkRateLimit({
+    key: `signup:ip:${ip}`,
+    limit: 3,
+    windowSeconds: 60 * 60,
+  });
+}
+
+/** 2 signup attempts per email per 24 hours — stops multi-IP same-email abuse */
+export function checkSignupEmailRateLimit(email: string): RateLimitResult {
+  return checkRateLimit({
+    key: `signup:email:${email.toLowerCase()}`,
+    limit: 2,
+    windowSeconds: 24 * 60 * 60,
   });
 }
 

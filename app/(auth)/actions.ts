@@ -5,7 +5,8 @@ import { redirect } from "next/navigation";
 import { headers, cookies } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { checkAuthRateLimit, getIP } from "@/lib/rate-limit";
+import { checkAuthRateLimit, checkSignupIPRateLimit, checkSignupEmailRateLimit, getIP } from "@/lib/rate-limit";
+import { validateEmail } from "@/lib/auth/email-validator";
 import { validatePassword } from "@/lib/password-policy";
 import { sendOTPEmail, sendWelcomeEmail } from "@/lib/email/resend";
 import { generateOTP, hashOTP, verifyOTP } from "@/lib/otp";
@@ -81,10 +82,11 @@ export async function sendOTPAction(
 ): Promise<AuthState> {
   const headersList = await headers();
   const ip = getIP(headersList);
-  const rateLimit = checkAuthRateLimit(ip);
 
-  if (!rateLimit.success) {
-    return { error: "Too many attempts. Please try again in 15 minutes." };
+  // ── Signup IP rate limit (3/IP/hr — stricter than login) ──
+  const ipLimit = checkSignupIPRateLimit(ip);
+  if (!ipLimit.success) {
+    return { error: "Too many signup attempts from your network. Please try again in 1 hour." };
   }
 
   const rawData = {
@@ -98,7 +100,21 @@ export async function sendOTPAction(
     return { fieldErrors: parsed.error.flatten().fieldErrors };
   }
 
-  const { email, password, displayName } = parsed.data;
+  // ── Email validation: block disposable, aliases, normalize Gmail ──
+  const emailCheck = validateEmail(parsed.data.email);
+  if (!emailCheck.valid) {
+    return { fieldErrors: { email: [emailCheck.error ?? "Invalid email address."] } };
+  }
+
+  // Use normalized email (deduplicates Gmail aliases/dots)
+  const email = emailCheck.normalized;
+  const { password, displayName } = parsed.data;
+
+  // ── Per-email rate limit (2 attempts/email/24hr) ──
+  const emailLimit = checkSignupEmailRateLimit(email);
+  if (!emailLimit.success) {
+    return { error: "Too many signup attempts for this email. Please try again tomorrow." };
+  }
 
   // Password policy check
   const policyResult = validatePassword(password);
