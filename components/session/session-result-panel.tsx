@@ -549,21 +549,25 @@ export function SessionResultPanel({ result, mode, onRetry }: SessionResultPanel
           </div>
         </div>
 
-        {/* Grade badge */}
-        <div className="flex flex-col items-center gap-1">
+        {/* Grade badge — styled to match site design DNA */}
+        <div className="flex flex-col items-center gap-2">
           <div
-            className="w-16 h-16 rounded-2xl flex items-center justify-center font-mono font-bold text-3xl border-2"
+            className="w-14 h-14 rounded-xl flex items-center justify-center font-mono font-bold text-3xl"
             style={{
               color: grade.color,
-              borderColor: grade.color,
-              boxShadow: `0 0 20px ${grade.glow}, inset 0 0 20px ${grade.glow}`,
-              background: `${grade.glow}`,
-              animation: "pulse-grade 2s ease-in-out infinite",
+              border: `1.5px solid ${grade.color}`,
+              boxShadow: `0 0 18px ${grade.glow}`,
+              background: "hsl(var(--card))",
             }}
           >
             {grade.grade}
           </div>
-          <span className="text-xs font-mono text-muted-foreground">{grade.label}</span>
+          <span
+            className="text-xs font-mono tracking-widest uppercase"
+            style={{ color: grade.color, opacity: 0.85, letterSpacing: "0.12em" }}
+          >
+            {grade.label}
+          </span>
         </div>
       </div>
 
