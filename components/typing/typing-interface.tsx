@@ -315,6 +315,10 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   // ── Keyboard capture ────────────────────────────────────────
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      // Never steal keystrokes from real input elements (e.g. the custom-minutes field)
+      const tag = (e.target as HTMLElement)?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || (e.target as HTMLElement)?.isContentEditable) return;
+
       if (status === "completed") return;
       if (loadState !== "ready") return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
