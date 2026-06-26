@@ -116,11 +116,11 @@ function DetailsStep() {
         )}
       </div>
 
-      {/* Cloudflare Turnstile — managed mode, dark theme */}
-      {/* Auto-injects cf-turnstile-response hidden input before submission */}
+      {/* Cloudflare Turnstile — renders a smart CAPTCHA widget */}
+      {/* Site key is intentionally public — safe to hardcode */}
       <div
         className="cf-turnstile"
-        data-sitekey={process.env.NEXT_PUBLIC_CF_TURNSTILE_SITE_KEY}
+        data-sitekey="0x4AAAAAADroE21v4XPyUVnc"
         data-theme="dark"
         data-size="flexible"
       />
