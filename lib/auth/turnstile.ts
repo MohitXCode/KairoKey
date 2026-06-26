@@ -19,11 +19,15 @@ export async function verifyTurnstile(
   token: string | null | undefined,
   ip?: string
 ): Promise<TurnstileVerifyResult> {
+  // Skip in development — widget won't load on localhost without CF domain setup
+  if (process.env.NODE_ENV !== "production") {
+    return { success: true };
+  }
+
   const secret = process.env.CF_TURNSTILE_SECRET_KEY;
 
   if (!secret) {
-    // If not configured (e.g. local dev without key), skip check
-    console.warn("[turnstile] CF_TURNSTILE_SECRET_KEY not set — skipping verification");
+    console.warn("[turnstile] CF_TURNSTILE_SECRET_KEY not set — skipping");
     return { success: true };
   }
 
@@ -51,16 +55,12 @@ export async function verifyTurnstile(
 
     if (!data.success) {
       console.warn("[turnstile] Verification failed:", data["error-codes"]);
-      return {
-        success: false,
-        error: "Security check failed. Please refresh and try again.",
-      };
+      return { success: false, error: "Security check failed. Please refresh and try again." };
     }
 
     return { success: true };
   } catch (err) {
     console.error("[turnstile] Network error:", err);
-    // Fail open on network error to avoid blocking legitimate users
-    return { success: true };
+    return { success: true }; // Fail open on network error
   }
 }
