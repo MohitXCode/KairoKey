@@ -120,6 +120,23 @@ export class KeystrokeEngine {
     ) as Record<FingerCode, FingerStats>;
   }
 
+  /** Read the current passage (used by the hook to detect extension vs replacement). */
+  get passageText(): string {
+    return this.passage;
+  }
+
+  /**
+   * Append more text to the end of the passage without resetting any state.
+   * The session continues seamlessly — the user just has more to type.
+   */
+  extendPassage(additionalText: string): void {
+    this.passage += additionalText;
+    // If the engine thought it was finished at the old boundary, un-finish it.
+    if (this.isCompleted && additionalText.length > 0) {
+      this.isCompleted = false;
+    }
+  }
+
   start(): void {
     this.startTime = performance.now();
     this.lastKeystrokeTime = this.startTime;

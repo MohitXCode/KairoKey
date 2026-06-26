@@ -38,9 +38,20 @@ export function useTypingSession({
     result: null,
   });
 
-  // Initialize/reset engine when passage changes
+  // Initialize/reset engine when passage changes.
+  // If the new passage is an EXTENSION of the current one, don't reset — just grow.
   useEffect(() => {
     if (!passage) return;
+    const engine = engineRef.current;
+    const currentPassage = engine?.passageText ?? "";
+
+    if (engine && passage.startsWith(currentPassage) && passage.length > currentPassage.length) {
+      // Extension — append only the new tail, preserve all session state
+      engine.extendPassage(passage.slice(currentPassage.length));
+      return;
+    }
+
+    // Full replacement — reset everything
     engineRef.current = new KeystrokeEngine(passage);
     setState({
       status: "idle",

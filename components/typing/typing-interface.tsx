@@ -7,7 +7,7 @@ import React, {
   useCallback,
   useMemo,
 } from "react";
-import { RotateCcw, Loader2, Volume2, VolumeX, Info, Timer, Clock, ChevronRight } from "lucide-react";
+import { RotateCcw, Loader2, Volume2, VolumeX, Info, Timer, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useTypingSession } from "@/hooks/use-typing-session";
@@ -32,12 +32,14 @@ const TIME_PRESETS = [
   { label: "Custom", seconds: null },
 ] as const;
 
-// Sessions >= this many seconds use paged mode
-const PAGED_THRESHOLD = 600; // 10 minutes
+// Streaming mode kicks in for sessions > 60 seconds
+const STREAMING_THRESHOLD_SECONDS = 60;
 
-// How many chars ahead of end we prefetch the next page
-// We watch "position >= passage.length - PREFETCH_CHARS_BEFORE_END"
-const PREFETCH_CHARS_BEFORE_END = 200;
+// Target ~80 words per chunk (≈ 10 lines of average text)
+const CHUNK_WORDS = 80;
+
+// Trigger next chunk fetch when user has typed this fraction of current text
+const PREFETCH_AT_FRACTION = 0.8; // = "line 8 of 10"
 
 // ── Voice narration hook ──────────────────────────────────────
 function useVoiceNarration(text: string, enabled: boolean) {
@@ -79,12 +81,13 @@ function formatTime(seconds: number) {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-// ── Fetch a single corpus page ────────────────────────────────
-async function fetchCorpusPage(
+// ── Fetch a single corpus chunk ───────────────────────────────
+async function fetchChunk(
   typingMode: string,
   topic: string | undefined,
   language: string | undefined,
-  durationSeconds: number | null
+  durationSeconds: number | null,
+  isFirstChunk: boolean
 ): Promise<{ text: string; offline?: boolean }> {
   if (typingMode === "topic" && topic) {
     const res = await fetch("/api/topic-corpus", {
@@ -103,14 +106,20 @@ async function fetchCorpusPage(
       ? "casual"
       : typingMode;
 
+  // For streaming mode every chunk is fixed at ~80 words
+  // For no-time-limit (single passage), scale to duration
+  const body: Record<string, unknown> = {
+    mode: apiMode,
+    language: language ?? "javascript",
+    chunkWords: CHUNK_WORDS,
+  };
+  if (durationSeconds !== null) body.durationSeconds = durationSeconds;
+  if (!isFirstChunk) body.isSubsequentChunk = true; // hint to vary content
+
   const res = await fetch("/api/generate-corpus", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      mode: apiMode,
-      language: language ?? "javascript",
-      ...(durationSeconds !== null && { durationSeconds }),
-    }),
+    body: JSON.stringify(body),
   });
   if (!res.ok) throw new Error("Corpus fetch failed");
   const data = await res.json() as { text: string; source?: string };
@@ -119,12 +128,18 @@ async function fetchCorpusPage(
 
 // ── Main component ─────────────────────────────────────────────
 export function TypingInterface({ mode, topic, language }: TypingInterfaceProps) {
-  // ── Pages state ─────────────────────────────────────────────
-  const [pages, setPages] = useState<string[]>([]);
-  const [pageIndex, setPageIndex] = useState(0);
+  // ── Streaming passage (grows as chunks arrive) ───────────────
+  // passage is the single accumulated string fed to useTypingSession.
+  // Thanks to the hook's extension detection, appending never resets state.
+  const [passage, setPassage] = useState("");
   const [loadState, setLoadState] = useState<LoadState>("idle");
-  const [isPrefetching, setIsPrefetching] = useState(false);
-  const prefetchedRef = useRef<Set<number>>(new Set()); // page indices we've already prefetched
+  const [isStreaming, setIsStreaming] = useState(false); // true when > 1 min mode
+  const [isFetchingChunk, setIsFetchingChunk] = useState(false);
+
+  // Track which "length boundary" we last triggered a prefetch at
+  // so we only fetch once per trigger window
+  const lastPrefetchLengthRef = useRef(0);
+  const chunkCountRef = useRef(0);
 
   // ── Sources (topic mode) ─────────────────────────────────────
   const [sources, setSources] = useState<Array<{ title: string; url: string }>>([]);
@@ -142,36 +157,49 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const [showCustomInput, setShowCustomInput] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // ── Accumulated stats across pages ──────────────────────────
-  // We sum up charCount, duration, errors across all completed pages
-  const accStatsRef = useRef({ totalChars: 0, totalMs: 0, totalErrors: 0, pageResults: [] as SessionResult[] });
-
-  // ── Page transition flash ────────────────────────────────────
-  const [pageFlash, setPageFlash] = useState<string | null>(null);
-
   const typingMode = (
     ["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose", "ghost"].includes(mode)
       ? mode
       : "code"
   ) as TypingMode;
 
-  const isPagedMode = timeLimit !== null && timeLimit >= PAGED_THRESHOLD;
+  const useStreamingMode = timeLimit !== null && timeLimit > STREAMING_THRESHOLD_SECONDS;
 
-  // current passage is the current page text
-  const passage = pages[pageIndex] ?? "";
+  // ── Append a new chunk to the passage ───────────────────────
+  const appendChunk = useCallback(async (isFirst = false) => {
+    if (isFetchingChunk) return;
+    setIsFetchingChunk(true);
+    try {
+      const { text, offline } = await fetchChunk(typingMode, topic, language, timeLimit, isFirst);
+      // Separate chunks with a newline for readability
+      setPassage((prev) => (prev ? prev + "\n\n" + text : text));
+      if (offline) setIsOffline(true);
+      chunkCountRef.current++;
+    } catch {
+      if (isFirst) setLoadState("error");
+      // Subsequent chunk failures are silent — user still has remaining text
+    } finally {
+      setIsFetchingChunk(false);
+    }
+  }, [isFetchingChunk, typingMode, topic, language, timeLimit]);
 
-  // ── Load first page ──────────────────────────────────────────
-  const loadFirstPage = useCallback(async () => {
+  // ── Initial load ─────────────────────────────────────────────
+  const loadInitial = useCallback(async () => {
     setLoadState("loading");
-    setPages([]);
-    setPageIndex(0);
-    prefetchedRef.current = new Set();
-    accStatsRef.current = { totalChars: 0, totalMs: 0, totalErrors: 0, pageResults: [] };
+    setPassage("");
+    chunkCountRef.current = 0;
+    lastPrefetchLengthRef.current = 0;
+    setIsOffline(false);
+    setSources([]);
+
+    const willStream = timeLimit !== null && timeLimit > STREAMING_THRESHOLD_SECONDS;
+    setIsStreaming(willStream);
 
     try {
-      const { text, offline } = await fetchCorpusPage(typingMode, topic, language, timeLimit);
-      setPages([text]);
+      const { text, offline } = await fetchChunk(typingMode, topic, language, timeLimit, true);
+      setPassage(text);
       if (offline) setIsOffline(true);
+      chunkCountRef.current = 1;
       setLoadState("ready");
     } catch {
       setLoadState("error");
@@ -179,103 +207,51 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   }, [typingMode, topic, language, timeLimit]);
 
   useEffect(() => {
-    loadFirstPage();
-  }, [loadFirstPage]);
+    loadInitial();
+  }, [loadInitial]);
 
   // ── Typing session hook ──────────────────────────────────────
-  // Passing `passage` means the hook auto-resets when passage changes (new page)
   const { status, position, wpm, accuracy, result, handleKeyPress, forceComplete, reset } =
     useTypingSession({
       passage,
       mode: typingMode,
       onComplete: async (res: SessionResult) => {
-        // Page completed naturally (user typed to the end) — only happens in no-time-limit mode
-        // In timed mode we use forceComplete; in paged mode we advance pages instead.
-        if (!isPagedMode) {
-          // Stop timer
-          if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
-
-          // Save session
-          fetch("/api/sessions", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              mode: typingMode,
-              wpm: res.wpm,
-              accuracy: res.accuracy,
-              duration_ms: res.durationMs,
-              char_count: res.charCount,
-              keystroke_log: res.keystrokeLog,
-              category_latency: res.categoryLatency,
-              finger_latency: res.fingerLatency,
-              topic,
-            }),
-          }).catch(() => {});
-        }
+        // Only fires in non-streaming (single passage) mode
+        if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+        fetch("/api/sessions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: typingMode,
+            wpm: res.wpm,
+            accuracy: res.accuracy,
+            duration_ms: res.durationMs,
+            char_count: res.charCount,
+            keystroke_log: res.keystrokeLog,
+            category_latency: res.categoryLatency,
+            finger_latency: res.fingerLatency,
+            topic,
+          }),
+        }).catch(() => {});
       },
     });
 
-  // ── Prefetch next page when approaching end ──────────────────
+  // ── Streaming prefetch trigger ───────────────────────────────
+  // When position crosses 80% of current passage length, fetch next chunk
   useEffect(() => {
-    if (!isPagedMode) return;
+    if (!useStreamingMode) return;
     if (status !== "active") return;
-    if (!passage) return;
-    const nextPage = pageIndex + 1;
-    if (prefetchedRef.current.has(nextPage)) return;
-    // Trigger when 200 chars from end
-    if (position < passage.length - PREFETCH_CHARS_BEFORE_END) return;
+    if (!passage || passage.length === 0) return;
+    if (isFetchingChunk) return;
 
-    prefetchedRef.current.add(nextPage);
-    setIsPrefetching(true);
-    fetchCorpusPage(typingMode, topic, language, timeLimit)
-      .then(({ text, offline }) => {
-        setPages((prev) => {
-          const next = [...prev];
-          next[nextPage] = text;
-          return next;
-        });
-        if (offline) setIsOffline(true);
-      })
-      .catch(() => {
-        // Prefetch failed — will retry on advance
-        prefetchedRef.current.delete(nextPage);
-      })
-      .finally(() => setIsPrefetching(false));
-  }, [position, passage, pageIndex, isPagedMode, status, typingMode, topic, language, timeLimit]);
+    const triggerAt = Math.floor(passage.length * PREFETCH_AT_FRACTION);
 
-  // ── Auto-advance pages when user finishes current page ───────
-  useEffect(() => {
-    if (!isPagedMode) return;
-    if (status !== "completed") return;
-    if (timeLeft === 0) return; // timer ended — don't advance
-
-    const nextIndex = pageIndex + 1;
-
-    // Accumulate stats from this page
-    if (result) {
-      accStatsRef.current.pageResults.push(result);
-      accStatsRef.current.totalChars += result.charCount;
-      accStatsRef.current.totalMs += result.durationMs;
-      accStatsRef.current.totalErrors += result.keystrokeLog.filter((k) => !k.correct).length;
+    // Only fire once per passage-length boundary
+    if (position >= triggerAt && lastPrefetchLengthRef.current < passage.length) {
+      lastPrefetchLengthRef.current = passage.length;
+      appendChunk(false);
     }
-
-    // Show page flash
-    setPageFlash(`Page ${nextIndex + 1}`);
-    setTimeout(() => setPageFlash(null), 1200);
-
-    // If next page not ready yet — fetch it now (fallback for prefetch miss)
-    if (!pages[nextIndex]) {
-      fetchCorpusPage(typingMode, topic, language, timeLimit)
-        .then(({ text }) => {
-          setPages((prev) => { const n = [...prev]; n[nextIndex] = text; return n; });
-          setPageIndex(nextIndex);
-        })
-        .catch(() => {});
-    } else {
-      setPageIndex(nextIndex);
-    }
-    // Passage change automatically resets the session hook
-  }, [status, isPagedMode, timeLeft]);
+  }, [position, passage, useStreamingMode, status, isFetchingChunk, appendChunk]);
 
   // ── Start countdown when typing begins ──────────────────────
   const prevStatusRef = useRef(status);
@@ -300,66 +276,46 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   }, [status, timeLimit]);
 
   // ── Force complete when timeLeft hits 0 ─────────────────────
+  const sessionSavedRef = useRef(false);
   useEffect(() => {
-    if (timeLeft === 0 && status === "active") {
-      forceComplete();
+    if (timeLeft !== 0 || status !== "active") return;
+    forceComplete();
+  }, [timeLeft, status, forceComplete]);
 
-      // Save aggregated session for paged mode
-      if (isPagedMode) {
-        const allResults = [...accStatsRef.current.pageResults];
-        // Include partial current page stats from the hook result when it resolves
-        // (forceComplete triggers onComplete in the hook which fires after this)
-      }
-    }
-  }, [timeLeft, status, forceComplete, isPagedMode]);
-
-  // ── Save paged session when it completes (time ran out) ──────
-  const pagedSessionSavedRef = useRef(false);
+  // ── Save streaming session when timer ends ───────────────────
   useEffect(() => {
-    if (!isPagedMode) return;
+    if (!useStreamingMode) return;
     if (timeLeft !== 0) return;
     if (status !== "completed") return;
-    if (pagedSessionSavedRef.current) return;
-    pagedSessionSavedRef.current = true;
-
-    const allResults = accStatsRef.current.pageResults;
-    if (result) allResults.push(result);
-
-    if (allResults.length === 0) return;
-
-    const totalChars = allResults.reduce((s, r) => s + r.charCount, 0);
-    const totalMs = allResults.reduce((s, r) => s + r.durationMs, 0);
-    const avgWpm = allResults.reduce((s, r) => s + r.wpm, 0) / allResults.length;
-    const avgAcc = allResults.reduce((s, r) => s + r.accuracy, 0) / allResults.length;
+    if (sessionSavedRef.current) return;
+    if (!result) return;
+    sessionSavedRef.current = true;
 
     fetch("/api/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         mode: typingMode,
-        wpm: Math.round(avgWpm),
-        accuracy: Math.round(avgAcc * 10) / 10,
-        duration_ms: totalMs,
-        char_count: totalChars,
-        keystroke_log: allResults.flatMap((r) => r.keystrokeLog),
-        category_latency: allResults[allResults.length - 1]?.categoryLatency ?? {},
-        finger_latency: allResults[allResults.length - 1]?.fingerLatency ?? {},
+        wpm: result.wpm,
+        accuracy: result.accuracy,
+        duration_ms: result.durationMs,
+        char_count: result.charCount,
+        keystroke_log: result.keystrokeLog,
+        category_latency: result.categoryLatency,
+        finger_latency: result.fingerLatency,
         topic,
       }),
     }).catch(() => {});
-  }, [isPagedMode, timeLeft, status, result, typingMode, topic]);
+  }, [useStreamingMode, timeLeft, status, result, typingMode, topic]);
 
   // ── Cleanup timer on unmount ─────────────────────────────────
   useEffect(() => {
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
-    };
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
   }, []);
 
   // ── Keyboard capture ────────────────────────────────────────
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (status === "completed" && isPagedMode) return; // paged: let auto-advance handle it
       if (status === "completed") return;
       if (loadState !== "ready") return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -368,23 +324,29 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
       e.preventDefault();
       handleKeyPress(e.key === "Enter" ? "\n" : e.key);
     };
-
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [status, loadState, handleKeyPress, isPagedMode]);
+  }, [status, loadState, handleKeyPress]);
 
-  useEffect(() => {
-    containerRef.current?.focus();
-  }, [loadState, pageIndex]);
+  useEffect(() => { containerRef.current?.focus(); }, [loadState]);
 
   // ── Voice ────────────────────────────────────────────────────
   const { supported: voiceSupported, speaking, speak, stop, rate, setRate } =
     useVoiceNarration(passage, voiceEnabled);
 
   // ── Passage rendering ────────────────────────────────────────
+  // Only render characters up to a visible window to keep DOM small
+  // for very long streaming passages
+  const RENDER_WINDOW = 2000; // chars
+  const renderStart = Math.max(0, position - 300);
+  const renderEnd = Math.min(passage.length, position + RENDER_WINDOW);
+  const visiblePassage = passage.slice(renderStart, renderEnd);
+  const positionOffset = renderStart;
+
   const renderedChars = useMemo(() => {
     if (!passage) return null;
-    return passage.split("").map((char, i) => {
+    return visiblePassage.split("").map((char, localIdx) => {
+      const i = localIdx + positionOffset;
       let state: "correct" | "error" | "cursor" | "pending" = "pending";
       if (i < position) {
         const log = result?.keystrokeLog[i];
@@ -392,7 +354,6 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
       } else if (i === position) {
         state = "cursor";
       }
-
       const isNewline = char === "\n";
       return (
         <span
@@ -411,7 +372,12 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         </span>
       );
     });
-  }, [passage, position, result]);
+  }, [visiblePassage, positionOffset, position, result]);
+
+  // ── Progress through current streaming chunk ─────────────────
+  const chunkProgress = useStreamingMode && passage.length > 0
+    ? Math.min(100, Math.round((position / passage.length) * 100))
+    : null;
 
   // ── Reset ────────────────────────────────────────────────────
   const handleReset = useCallback(() => {
@@ -419,10 +385,9 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     setTimeLeft(null);
     setSources([]);
     setIsOffline(false);
-    setPageFlash(null);
-    pagedSessionSavedRef.current = false;
-    loadFirstPage();
-  }, [loadFirstPage]);
+    sessionSavedRef.current = false;
+    loadInitial();
+  }, [loadInitial]);
 
   // ── Time preset selection ─────────────────────────────────────
   const handlePresetSelect = useCallback((seconds: number | null) => {
@@ -446,37 +411,20 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
 
   // ── Mode label ───────────────────────────────────────────────
   const MODE_LABELS: Partial<Record<TypingMode, string>> = {
-    code: "Code",
-    academic: "Academic",
-    casual: "Casual",
-    syntax: "Syntax",
-    custom: "Custom",
-    topic: "Topic Research",
-    interview: "Interview Sim",
-    compose: "Compose",
-    ghost: "Ghost Race",
+    code: "Code", academic: "Academic", casual: "Casual",
+    syntax: "Syntax", custom: "Custom", topic: "Topic Research",
+    interview: "Interview Sim", compose: "Compose", ghost: "Ghost Race",
   };
 
   const timerColor =
-    timeLeft !== null && timeLeft <= 10
-      ? "text-destructive font-bold"
-      : timeLeft !== null && timeLeft <= 30
-      ? "text-[--warning-text]"
-      : "text-foreground";
+    timeLeft !== null && timeLeft <= 10 ? "text-destructive font-bold" :
+    timeLeft !== null && timeLeft <= 30 ? "text-[--warning-text]" :
+    "text-foreground";
 
-  // ── Completed state (non-paged, or paged+timer=0) ────────────
-  const showResult =
-    status === "completed" && result &&
-    (!isPagedMode || timeLeft === 0);
-
-  if (showResult && result) {
+  if (status === "completed" && result && (!useStreamingMode || timeLeft === 0)) {
     return (
       <div className="container-main py-12">
-        <SessionResultPanel
-          result={result}
-          mode={typingMode}
-          onRetry={handleReset}
-        />
+        <SessionResultPanel result={result} mode={typingMode} onRetry={handleReset} />
       </div>
     );
   }
@@ -527,9 +475,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
             {showCustomInput && (
               <div className="flex items-center gap-1.5 animate-fade-up">
                 <input
-                  type="number"
-                  min={1}
-                  max={60}
+                  type="number" min={1} max={60}
                   value={customMinutes}
                   onChange={(e) => setCustomMinutes(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") handleCustomConfirm(); }}
@@ -552,8 +498,8 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
             <p className="text-xs text-muted-foreground font-mono">
               <Clock size={11} className="inline mr-1 opacity-60" />
               Timer starts on your first keystroke · Session ends when time runs out
-              {isPagedMode && (
-                <span className="ml-2 text-[--warning-text]">· Long session — content loads page by page</span>
+              {useStreamingMode && (
+                <span className="ml-2 opacity-80">· Content streams as you type</span>
               )}
             </p>
           )}
@@ -571,24 +517,20 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
               {topic}
             </span>
           )}
-          {/* Time limit badge (idle) */}
           {timeLimit !== null && status === "idle" && (
             <span className="text-xs font-mono text-muted-foreground border border-border rounded px-2 py-0.5">
               {formatTime(timeLimit)}
             </span>
           )}
-          {/* Page indicator (paged mode, active) */}
-          {isPagedMode && status === "active" && pages.length > 0 && (
-            <span className="flex items-center gap-1 text-xs font-mono text-muted-foreground border border-border rounded px-2 py-0.5">
-              Page {pageIndex + 1}
-              {isPrefetching && (
-                <Loader2 size={10} className="animate-spin ml-1" aria-label="Loading next page" />
-              )}
+          {/* Streaming indicator */}
+          {useStreamingMode && status === "active" && (
+            <span className="flex items-center gap-1.5 text-xs font-mono text-muted-foreground border border-border rounded px-2 py-0.5">
+              {isFetchingChunk && <Loader2 size={10} className="animate-spin" />}
+              <span>{chunkProgress}%</span>
             </span>
           )}
         </div>
 
-        {/* Real-time stats + countdown */}
         {status === "active" && (
           <div className="flex items-center gap-6">
             {timeLeft !== null && (
@@ -613,19 +555,14 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         <div className="flex items-center gap-2">
           {typingMode === "topic" && voiceSupported && (
             <button
-              onClick={() => {
-                setVoiceEnabled((v) => !v);
-                if (!voiceEnabled) speak(); else stop();
-              }}
+              onClick={() => { setVoiceEnabled((v) => !v); if (!voiceEnabled) speak(); else stop(); }}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
               aria-label={voiceEnabled ? "Disable voice narration" : "Enable voice narration"}
-              title="Read aloud (Web Speech API)"
             >
               {voiceEnabled ? <Volume2 size={12} /> : <VolumeX size={12} />}
               {voiceEnabled ? "Narrating" : "Read aloud"}
             </button>
           )}
-
           <button
             onClick={handleReset}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
@@ -637,23 +574,10 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         </div>
       </div>
 
-      {/* Offline callout */}
       {isOffline && (
         <div className="callout callout-info text-sm flex items-start gap-2">
           <Info size={14} className="shrink-0 mt-0.5" aria-hidden />
-          <span>
-            Practicing offline — AI-generated content will resume when you&apos;re back online.
-          </span>
-        </div>
-      )}
-
-      {/* Page transition flash */}
-      {pageFlash && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center pointer-events-none">
-          <div className="flex items-center gap-2 bg-foreground text-background px-6 py-3 rounded-lg font-mono text-lg font-semibold shadow-xl animate-in fade-in zoom-in-95 duration-200">
-            <ChevronRight size={18} />
-            {pageFlash}
-          </div>
+          <span>Practicing offline — AI-generated content will resume when you&apos;re back online.</span>
         </div>
       )}
 
@@ -669,8 +593,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         className={cn(
           "typing-surface p-6 min-h-48 rounded",
           "focus:outline-none focus:ring-2 focus:ring-ring/30",
-          "cursor-text select-none overflow-hidden",
-          "relative"
+          "cursor-text select-none overflow-hidden relative"
         )}
         onFocus={() => inputRef.current?.focus()}
       >
@@ -684,12 +607,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         {loadState === "error" && (
           <div className="text-sm text-destructive">
             Failed to load passage.{" "}
-            <button
-              onClick={loadFirstPage}
-              className="underline hover:no-underline"
-            >
-              Try again
-            </button>
+            <button onClick={loadInitial} className="underline hover:no-underline">Try again</button>
           </div>
         )}
 
@@ -702,21 +620,13 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
           </div>
         )}
 
-        {/* Hidden input to keep keyboard open on mobile */}
-        <input
-          ref={inputRef}
-          className="sr-only"
-          aria-hidden="true"
-          readOnly
-          tabIndex={-1}
-        />
+        <input ref={inputRef} className="sr-only" aria-hidden="true" readOnly tabIndex={-1} />
       </div>
 
       <p id="typing-instructions" className="sr-only">
         Start typing the passage above. The text will highlight as you type. Press Backspace to correct errors.
       </p>
 
-      {/* Status hint */}
       {loadState === "ready" && status === "idle" && (
         <p className="text-xs text-muted-foreground text-center font-mono">
           {timeLimit !== null
@@ -725,37 +635,26 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         </p>
       )}
 
-      {/* Voice rate control */}
       {typingMode === "topic" && voiceEnabled && voiceSupported && (
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
           <span className="font-mono">Speed</span>
           <input
-            type="range"
-            min={0.5}
-            max={1.5}
-            step={0.05}
-            value={rate}
+            type="range" min={0.5} max={1.5} step={0.05} value={rate}
             onChange={(e) => setRate(Number(e.target.value))}
-            className="w-32 accent-foreground"
-            aria-label="Narration speed"
+            className="w-32 accent-foreground" aria-label="Narration speed"
           />
           <span className="font-mono tabular-nums">{rate.toFixed(2)}x</span>
         </div>
       )}
 
-      {/* Topic sources */}
       {typingMode === "topic" && sources.length > 0 && (
         <div className="border-t border-border pt-4">
           <p className="eyebrow mb-3">Sources</p>
           <ul className="flex flex-col gap-1.5">
             {sources.map((src, i) => (
               <li key={i} className="text-xs">
-                <a
-                  href={src.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
-                >
+                <a href={src.url} target="_blank" rel="noopener noreferrer"
+                  className="text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors">
                   {src.title}
                 </a>
               </li>
