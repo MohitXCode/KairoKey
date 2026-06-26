@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 const MODES = [
   "code", "academic", "casual", "syntax", "custom",
-  "topic", "interview", "compose", "ghost",
+  "topic", "interview", "compose",
 ];
 
 function fmt(dateStr: string) {
@@ -32,7 +32,6 @@ const MODE_COLOR: Record<string, string> = {
   topic:     "bg-cyan-900/30 text-cyan-300",
   interview: "bg-rose-900/30 text-rose-300",
   compose:   "bg-indigo-900/30 text-indigo-300",
-  ghost:     "bg-slate-900/30 text-slate-300",
   custom:    "bg-teal-900/30 text-teal-300",
 };
 

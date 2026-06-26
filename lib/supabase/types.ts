@@ -20,8 +20,7 @@ export type TypingMode =
   | "custom"
   | "topic"
   | "interview"
-  | "compose"
-  | "ghost";
+  | "compose";
 
 export type KeystrokeCategory =
   | "letter"
@@ -68,11 +67,6 @@ export interface SourceCitation {
   title: string;
   url: string;
   snippet: string;
-}
-
-export interface GhostReplayEntry {
-  c: string;   // character typed
-  t: number;   // relative timestamp in ms from session start
 }
 
 export interface Database {
@@ -158,33 +152,6 @@ export interface Database {
         Update: {
           generated_corpus?: string;
           source_summary?: Json | null;
-        };
-      };
-      ghost_sessions: {
-        Row: {
-          id: string;
-          user_id: string;
-          mode: TypingMode;
-          persona: Persona;
-          wpm: number;
-          replay_data: Json;
-          passage_hash: string;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id: string;
-          mode: TypingMode;
-          persona?: Persona;
-          wpm: number;
-          replay_data: Json;
-          passage_hash: string;
-          created_at?: string;
-        };
-        Update: {
-          wpm?: number;
-          replay_data?: Json;
-          passage_hash?: string;
         };
       };
     };

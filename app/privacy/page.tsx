@@ -25,7 +25,6 @@ export default function PrivacyPage() {
                 <li className="flex gap-2"><span className="text-foreground">—</span> Account information (email, display name, persona preference)</li>
                 <li className="flex gap-2"><span className="text-foreground">—</span> Typing session data (WPM, accuracy, duration, mode)</li>
                 <li className="flex gap-2"><span className="text-foreground">—</span> Keystroke timing data (per-character latency, finger assignment, error rate)</li>
-                <li className="flex gap-2"><span className="text-foreground">—</span> Ghost session replay data (keystroke timing sequence for personal-best sessions)</li>
                 <li className="flex gap-2"><span className="text-foreground">—</span> Topics you&apos;ve searched for in &quot;Learn While You Type&quot; mode</li>
               </ul>
               <p className="mt-3 text-muted-foreground leading-relaxed text-sm">
@@ -42,7 +41,6 @@ export default function PrivacyPage() {
               <ul className="mt-3 flex flex-col gap-2 text-muted-foreground text-sm pl-4">
                 <li className="flex gap-2"><span className="text-foreground">—</span> Generating personalized AI coaching from Groq / Mistral</li>
                 <li className="flex gap-2"><span className="text-foreground">—</span> Displaying your progress on the Dashboard</li>
-                <li className="flex gap-2"><span className="text-foreground">—</span> Storing ghost session personal bests for replay</li>
                 <li className="flex gap-2"><span className="text-foreground">—</span> Caching topic-based passages to reduce API costs</li>
               </ul>
             </section>

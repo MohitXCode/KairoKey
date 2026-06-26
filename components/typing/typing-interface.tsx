@@ -102,7 +102,7 @@ async function fetchChunk(
 
   const apiMode =
     typingMode === "topic" || typingMode === "interview" ||
-    typingMode === "compose" || typingMode === "ghost"
+    typingMode === "compose"
       ? "casual"
       : typingMode;
 
@@ -157,7 +157,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const typingMode = (
-    ["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose", "ghost"].includes(mode)
+    ["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose"].includes(mode)
       ? mode
       : "code"
   ) as TypingMode;
@@ -421,7 +421,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const MODE_LABELS: Partial<Record<TypingMode, string>> = {
     code: "Code", academic: "Academic", casual: "Casual",
     syntax: "Syntax", custom: "Custom", topic: "Topic Research",
-    interview: "Interview Sim", compose: "Compose", ghost: "Ghost Race",
+    interview: "Interview Sim", compose: "Compose",
   };
 
   const timerColor =

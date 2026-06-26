@@ -30,7 +30,7 @@ export default async function UserDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const { user, profile, sessions, ghosts } = await getUserDetail(id);
+  const { user, profile, sessions } = await getUserDetail(id);
 
   if (!user) notFound();
 
@@ -156,24 +156,6 @@ export default async function UserDetailPage({
             <span>oldest</span>
             <span>avg {avgAccuracy ? `${Math.round(avgAccuracy * 10) / 10}% acc` : ""}</span>
             <span>newest</span>
-          </div>
-        </div>
-      )}
-
-      {/* Ghost sessions */}
-      {ghosts.length > 0 && (
-        <div className="border border-[#2a2724] bg-[#141210] rounded p-5 mb-6">
-          <span className="text-[10px] font-mono text-[#6b6560] uppercase tracking-widest block mb-4">
-            Personal Bests (Ghost Records)
-          </span>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {ghosts.map((g) => (
-              <div key={g.id} className="bg-[#0f0e0c] border border-[#2a2724] rounded p-3">
-                <div className="text-[10px] font-mono text-[#4a4540] capitalize mb-1">{g.mode} · {g.persona}</div>
-                <div className="text-lg font-display text-[#e8e4e0]">{g.wpm}</div>
-                <div className="text-[10px] font-mono text-[#4a4540]">WPM</div>
-              </div>
-            ))}
           </div>
         </div>
       )}

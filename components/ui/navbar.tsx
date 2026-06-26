@@ -13,7 +13,6 @@ const NAV_LINKS = [
   { href: "/test", label: "Practice" },
   { href: "/dashboard", label: "Dashboard" },
   { href: "/test?mode=interview", label: "Interview Sim" },
-  { href: "/test?mode=ghost", label: "Race Ghost" },
 ] as const;
 
 export function Navbar() {

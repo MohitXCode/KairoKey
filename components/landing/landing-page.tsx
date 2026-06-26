@@ -6,7 +6,6 @@ import {
   Keyboard,
   Zap,
   BarChart3,
-  Ghost,
   Trophy,
   BookOpen,
   Code2,
@@ -66,16 +65,6 @@ const MODES = [
     badgeVariant: "teal" as const,
   },
   {
-    id: "ghost",
-    icon: <Ghost size={20} />,
-    label: "Race Your Ghost",
-    description:
-      "Your personal-best session is replayed as a ghost cursor. Beat yesterday. Not a stranger.",
-    href: "/test?mode=ghost",
-    badge: "New",
-    badgeVariant: "teal" as const,
-  },
-  {
     id: "compose",
     icon: <Code2 size={20} />,
     label: "Compose Under Load",
@@ -110,12 +99,6 @@ const FEATURES = [
     title: "Keystroke Diagnostics",
     description:
       "Every keystroke timestamped to the microsecond. Category latency, backspace triggers, per-finger error rates.",
-  },
-  {
-    icon: <Ghost size={22} />,
-    title: "Ghost Replay",
-    description:
-      "Your personal best replays as a translucent cursor. Two cursors, one passage, zero excuses.",
   },
   {
     icon: <Zap size={22} />,

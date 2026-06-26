@@ -3,7 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
 const sessionSchema = z.object({
-  mode: z.enum(["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose", "ghost"]),
+  mode: z.enum(["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose"]),
   persona: z.enum(["coder", "college", "school"]).optional().default("coder"),
   wpm: z.number().min(0).max(500),
   accuracy: z.number().min(0).max(100),

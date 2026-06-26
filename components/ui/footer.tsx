@@ -5,7 +5,6 @@ const FOOTER_LINKS = {
   Product: [
     { href: "/test", label: "Practice" },
     { href: "/test?mode=interview", label: "Interview Sim" },
-    { href: "/test?mode=ghost", label: "Race Your Ghost" },
     { href: "/dashboard", label: "Dashboard" },
   ],
   Account: [

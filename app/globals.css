@@ -114,8 +114,7 @@
   /* Typing highlights */
   --type-ahead-highlight: oklch(0.9 0.12 90 / 0.25);
 
-  /* Ghost replay & finger heatmap */
-  --ghost-cursor: oklch(0.65 0.18 280 / 0.6);
+  /* Finger heatmap */
   --finger-heat-cold: oklch(0.85 0.02 220);
   --finger-heat-warm: oklch(0.65 0.18 30);
   --finger-heat-hot: oklch(0.55 0.22 25);
@@ -221,8 +220,7 @@
   --color-heat-3: var(--heat-3);
   --color-heat-4: var(--heat-4);
 
-  /* Ghost / finger */
-  --color-ghost-cursor: var(--ghost-cursor);
+  /* Finger */
   --color-finger-heat-cold: var(--finger-heat-cold);
   --color-finger-heat-warm: var(--finger-heat-warm);
   --color-finger-heat-hot: var(--finger-heat-hot);
@@ -591,11 +589,6 @@ body {
 .char-cursor {
   border-left: 2px solid var(--ring);
   animation: cursor-blink 1s step-end infinite;
-}
-
-/* Ghost cursor */
-.char-ghost-cursor {
-  border-left: 2px solid var(--ghost-cursor);
 }
 
 /* Type-ahead highlight */

@@ -259,7 +259,7 @@ export async function getAllUsers(
 export async function getUserDetail(userId: string) {
   const admin = createAdminClient();
 
-  const [userRes, profileRes, sessionsRes, ghostRes] = await Promise.all([
+  const [userRes, profileRes, sessionsRes] = await Promise.all([
     admin.auth.admin.getUserById(userId),
     admin.from("profiles").select("*").eq("user_id", userId).single(),
     admin
@@ -268,17 +268,12 @@ export async function getUserDetail(userId: string) {
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(50),
-    admin
-      .from("ghost_sessions")
-      .select("id, mode, persona, wpm, created_at")
-      .eq("user_id", userId),
   ]);
 
   return {
     user: userRes.data?.user ?? null,
     profile: profileRes.data,
     sessions: sessionsRes.data ?? [],
-    ghosts: ghostRes.data ?? [],
   };
 }
 
