@@ -1,0 +1,45 @@
+import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { DashboardClient } from "@/components/dashboard/dashboard-client";
+import { Navbar } from "@/components/ui/navbar";
+
+export const metadata: Metadata = {
+  title: "Dashboard",
+  description: "Your KairoKey typing statistics, progress charts, and AI coaching history.",
+};
+
+export default async function DashboardPage() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) redirect("/login");
+
+  // Fetch profile + last 30 sessions server-side
+  const [profileResult, sessionsResult] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("*")
+      .eq("user_id", user.id)
+      .single(),
+    supabase
+      .from("typing_sessions")
+      .select("id, mode, persona, wpm, accuracy, duration_ms, char_count, coach_summary, created_at")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false })
+      .limit(30),
+  ]);
+
+  return (
+    <>
+      <Navbar />
+      <main className="min-h-screen bg-background pt-16">
+        <DashboardClient
+          profile={profileResult.data}
+          sessions={sessionsResult.data ?? []}
+          userId={user.id}
+        />
+      </main>
+    </>
+  );
+}

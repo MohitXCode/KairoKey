@@ -1,0 +1,165 @@
+"use client";
+
+import { useState, useCallback, useRef, useEffect } from "react";
+import { KeystrokeEngine, type SessionResult } from "@/lib/typing/keystroke-engine";
+import type { TypingMode, Persona } from "@/lib/supabase/types";
+
+export type TypingStatus = "idle" | "active" | "completed" | "error";
+
+export interface TypingSessionState {
+  status: TypingStatus;
+  position: number;
+  wpm: number;
+  accuracy: number;
+  result: SessionResult | null;
+}
+
+interface UseTypingSessionOptions {
+  passage: string;
+  mode: TypingMode;
+  persona?: Persona;
+  onComplete?: (result: SessionResult) => void;
+}
+
+export function useTypingSession({
+  passage,
+  mode,
+  persona = "coder",
+  onComplete,
+}: UseTypingSessionOptions) {
+  const engineRef = useRef<KeystrokeEngine | null>(null);
+  const statsIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const [state, setState] = useState<TypingSessionState>({
+    status: "idle",
+    position: 0,
+    wpm: 0,
+    accuracy: 100,
+    result: null,
+  });
+
+  // Initialize/reset engine when passage changes
+  useEffect(() => {
+    if (!passage) return;
+    engineRef.current = new KeystrokeEngine(passage);
+    setState({
+      status: "idle",
+      position: 0,
+      wpm: 0,
+      accuracy: 100,
+      result: null,
+    });
+
+    return () => {
+      if (statsIntervalRef.current) clearInterval(statsIntervalRef.current);
+    };
+  }, [passage]);
+
+  // Real-time WPM/accuracy updates while typing
+  const startStatsInterval = useCallback(() => {
+    if (statsIntervalRef.current) clearInterval(statsIntervalRef.current);
+    statsIntervalRef.current = setInterval(() => {
+      const engine = engineRef.current;
+      if (!engine) return;
+      setState((prev) => ({
+        ...prev,
+        wpm: Math.round(engine.currentWPM),
+        accuracy: Math.round(engine.currentAccuracy),
+        position: engine.currentPosition,
+      }));
+    }, 500);
+  }, []);
+
+  const stopStatsInterval = useCallback(() => {
+    if (statsIntervalRef.current) {
+      clearInterval(statsIntervalRef.current);
+      statsIntervalRef.current = null;
+    }
+  }, []);
+
+  const handleKeyPress = useCallback(
+    (key: string) => {
+      const engine = engineRef.current;
+      if (!engine || !passage) return;
+
+      // Start engine on first keystroke
+      if (state.status === "idle") {
+        engine.start();
+        setState((prev) => ({ ...prev, status: "active" }));
+        startStatsInterval();
+      }
+
+      if (state.status !== "active") return;
+
+      if (key === "Backspace") {
+        engine.processBackspace();
+        setState((prev) => ({
+          ...prev,
+          position: engine.currentPosition,
+        }));
+        return;
+      }
+
+      // Only process printable single characters
+      if (key.length !== 1) return;
+
+      engine.processKey(key);
+
+      if (engine.isFinished) {
+        stopStatsInterval();
+        const result = engine.complete();
+        setState((prev) => ({
+          ...prev,
+          status: "completed",
+          position: passage.length,
+          wpm: Math.round(result.wpm),
+          accuracy: Math.round(result.accuracy),
+          result,
+        }));
+        onComplete?.(result);
+      } else {
+        setState((prev) => ({
+          ...prev,
+          position: engine.currentPosition,
+        }));
+      }
+    },
+    [passage, state.status, startStatsInterval, stopStatsInterval, onComplete]
+  );
+
+  const forceComplete = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine || state.status !== "active") return;
+    stopStatsInterval();
+    const result = engine.complete();
+    setState((prev) => ({
+      ...prev,
+      status: "completed",
+      wpm: Math.round(result.wpm),
+      accuracy: Math.round(result.accuracy),
+      result,
+    }));
+    onComplete?.(result);
+  }, [state.status, stopStatsInterval, onComplete]);
+
+  const reset = useCallback(() => {
+    stopStatsInterval();
+    if (passage) {
+      engineRef.current = new KeystrokeEngine(passage);
+    }
+    setState({
+      status: "idle",
+      position: 0,
+      wpm: 0,
+      accuracy: 100,
+      result: null,
+    });
+  }, [passage, stopStatsInterval]);
+
+  return {
+    ...state,
+    handleKeyPress,
+    forceComplete,
+    reset,
+  };
+}

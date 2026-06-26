@@ -1,0 +1,226 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { headers, cookies } from "next/headers";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { checkAuthRateLimit, getIP } from "@/lib/rate-limit";
+import { validatePassword } from "@/lib/password-policy";
+import { sendOTPEmail, sendWelcomeEmail } from "@/lib/email/resend";
+import { generateOTP, hashOTP, verifyOTP } from "@/lib/otp";
+import { encryptSession, decryptSession } from "@/lib/session-crypto";
+
+// ── Zod schemas ─────────────────────────────────────────────
+
+const loginSchema = z.object({
+  email: z.string().email("Invalid email address"),
+  password: z.string().min(1, "Password is required"),
+});
+
+const signupStep1Schema = z.object({
+  email: z.string().email("Invalid email address"),
+  password: z.string().min(10, "Password must be at least 10 characters"),
+  displayName: z.string().min(1, "Display name is required").max(50, "Display name too long"),
+});
+
+// ── Types ────────────────────────────────────────────────────
+
+export type AuthState = {
+  step?: "details" | "verify";
+  email?: string;
+  error?: string;
+  fieldErrors?: Record<string, string[]>;
+  success?: boolean;
+};
+
+const PENDING_COOKIE = "kk_pending_signup";
+
+// ── Login Action ─────────────────────────────────────────────
+
+export async function loginAction(
+  _prevState: AuthState,
+  formData: FormData
+): Promise<AuthState> {
+  const headersList = await headers();
+  const ip = getIP(headersList);
+  const rateLimit = checkAuthRateLimit(ip);
+
+  if (!rateLimit.success) {
+    return { error: "Too many login attempts. Please try again in 15 minutes." };
+  }
+
+  const rawData = {
+    email: formData.get("email"),
+    password: formData.get("password"),
+  };
+
+  const parsed = loginSchema.safeParse(rawData);
+  if (!parsed.success) {
+    return { fieldErrors: parsed.error.flatten().fieldErrors };
+  }
+
+  const { email, password } = parsed.data;
+  const supabase = await createClient();
+
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+
+  if (error) {
+    return { error: "Invalid email or password." };
+  }
+
+  revalidatePath("/", "layout");
+  redirect("/dashboard");
+}
+
+// ── Signup Step 1: Send OTP ──────────────────────────────────
+
+export async function sendOTPAction(
+  _prevState: AuthState,
+  formData: FormData
+): Promise<AuthState> {
+  const headersList = await headers();
+  const ip = getIP(headersList);
+  const rateLimit = checkAuthRateLimit(ip);
+
+  if (!rateLimit.success) {
+    return { error: "Too many attempts. Please try again in 15 minutes." };
+  }
+
+  const rawData = {
+    email: formData.get("email"),
+    password: formData.get("password"),
+    displayName: formData.get("displayName"),
+  };
+
+  const parsed = signupStep1Schema.safeParse(rawData);
+  if (!parsed.success) {
+    return { fieldErrors: parsed.error.flatten().fieldErrors };
+  }
+
+  const { email, password, displayName } = parsed.data;
+
+  // Password policy check
+  const policyResult = validatePassword(password);
+  if (!policyResult.valid) {
+    return { fieldErrors: { password: policyResult.errors } };
+  }
+
+  // Generate OTP
+  const otp = generateOTP();
+  const otpHash = hashOTP(otp);
+  const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
+
+  // Encrypt pending session into cookie (no DB needed)
+  const sessionToken = encryptSession({ email, displayName, password, otpHash, expiresAt });
+
+  // Set httpOnly cookie
+  const cookieStore = await cookies();
+  cookieStore.set(PENDING_COOKIE, sessionToken, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 600, // 10 min
+    path: "/",
+  });
+
+  // Send OTP via Resend
+  const emailResult = await sendOTPEmail(email, displayName, otp);
+  if (!emailResult.success) {
+    return {
+      step: "details",
+      error: "Failed to send verification email. Please check your email address and try again.",
+    };
+  }
+
+  return { step: "verify", email };
+}
+
+// ── Signup Step 2: Verify OTP & Create Account ───────────────
+
+export async function verifyOTPAction(
+  _prevState: AuthState,
+  formData: FormData
+): Promise<AuthState> {
+  const headersList = await headers();
+  const ip = getIP(headersList);
+  const rateLimit = checkAuthRateLimit(ip);
+
+  if (!rateLimit.success) {
+    return { step: "verify", error: "Too many attempts. Please try again later." };
+  }
+
+  const otp = String(formData.get("otp") ?? "").trim();
+  if (!/^\d{6}$/.test(otp)) {
+    return { step: "verify", error: "Please enter the 6-digit code from your email." };
+  }
+
+  // Read pending session cookie
+  const cookieStore = await cookies();
+  const token = cookieStore.get(PENDING_COOKIE)?.value;
+  if (!token) {
+    return {
+      step: "details",
+      error: "Session expired. Please start the signup process again.",
+    };
+  }
+
+  const session = decryptSession(token);
+  if (!session) {
+    return { step: "details", error: "Invalid session. Please start the signup process again." };
+  }
+
+  const { email, displayName, password, otpHash, expiresAt } = session as {
+    email: string;
+    displayName: string;
+    password: string;
+    otpHash: string;
+    expiresAt: number;
+  };
+
+  // Check expiry
+  if (Date.now() > expiresAt) {
+    cookieStore.delete(PENDING_COOKIE);
+    return { step: "details", error: "Verification code expired. Please request a new one." };
+  }
+
+  // Verify OTP
+  if (!verifyOTP(otp, otpHash)) {
+    return { step: "verify", email, error: "Incorrect code. Please try again." };
+  }
+
+  // OTP verified — create Supabase account
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: { display_name: displayName },
+    },
+  });
+
+  if (error) {
+    console.error("[verifyOTPAction] Supabase signUp error:", error.message);
+    if (error.message.toLowerCase().includes("already registered")) {
+      return { step: "details", error: "An account with this email already exists. Please sign in." };
+    }
+    return { step: "verify", email, error: "Account creation failed. Please try again." };
+  }
+
+  // Clear pending cookie
+  cookieStore.delete(PENDING_COOKIE);
+
+  // Send welcome email (non-blocking)
+  void sendWelcomeEmail(email, displayName);
+
+  return { success: true };
+}
+
+// ── Logout Action ─────────────────────────────────────────────
+
+export async function logoutAction(): Promise<void> {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  revalidatePath("/", "layout");
+  redirect("/");
+}

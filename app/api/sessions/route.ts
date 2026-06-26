@@ -1,0 +1,123 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+
+const sessionSchema = z.object({
+  mode: z.enum(["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose", "ghost"]),
+  persona: z.enum(["coder", "college", "school"]).optional().default("coder"),
+  wpm: z.number().min(0).max(500),
+  accuracy: z.number().min(0).max(100),
+  duration_ms: z.number().positive(),
+  char_count: z.number().positive(),
+  keystroke_log: z.array(z.object({
+    char: z.string().max(10),
+    typed: z.string().max(10),
+    correct: z.boolean(),
+    timestamp: z.number(),
+    latencyMs: z.number(),
+    finger: z.string(),
+    category: z.string(),
+  })).max(5000).optional(),
+  category_latency: z.record(z.string(), z.object({
+    avgMs: z.number(),
+    errorRate: z.number(),
+    count: z.number(),
+    totalLatencyMs: z.number(),
+    errorCount: z.number(),
+  })).optional(),
+  finger_latency: z.record(z.string(), z.object({
+    avgMs: z.number(),
+    errorRate: z.number(),
+    count: z.number(),
+    totalLatencyMs: z.number(),
+    errorCount: z.number(),
+    mistypes: z.record(z.string(), z.number()),
+  })).optional(),
+  language: z.string().max(50).optional(),
+  topic: z.string().max(200).optional(),
+});
+
+export async function POST(request: NextRequest) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const parsed = sessionSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid session data", details: parsed.error.flatten().fieldErrors },
+      { status: 400 }
+    );
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data: session, error } = await (supabase as any)
+    .from("typing_sessions")
+    .insert({
+      user_id: user.id,
+      mode: parsed.data.mode,
+      persona: parsed.data.persona,
+      wpm: parsed.data.wpm,
+      accuracy: parsed.data.accuracy,
+      duration_ms: parsed.data.duration_ms,
+      char_count: parsed.data.char_count,
+      keystroke_log: (parsed.data.keystroke_log ?? null) as import('@/lib/supabase/types').Json | null,
+      category_latency: (parsed.data.category_latency ?? null) as import('@/lib/supabase/types').Json | null,
+      finger_latency: (parsed.data.finger_latency ?? null) as import('@/lib/supabase/types').Json | null,
+      language: parsed.data.language ?? null,
+      topic: parsed.data.topic ?? null,
+    })
+    .select("id")
+    .single();
+
+  if (error) {
+    return NextResponse.json({ error: "Failed to save session" }, { status: 500 });
+  }
+  if (!session) {
+    return NextResponse.json({ error: "No session returned" }, { status: 500 });
+  }
+
+  return NextResponse.json({ id: session.id, success: true });
+}
+
+export async function GET(request: NextRequest) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const url = new URL(request.url);
+  const limit = Math.min(Number(url.searchParams.get("limit") ?? 20), 100);
+  const mode = url.searchParams.get("mode");
+
+  let query = supabase
+    .from("typing_sessions")
+    .select("id, mode, persona, wpm, accuracy, duration_ms, char_count, coach_summary, created_at")
+    .eq("user_id", user.id)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (mode) {
+    query = query.eq("mode", mode);
+  }
+
+  const { data, error } = await query;
+
+  if (error) {
+    return NextResponse.json({ error: "Failed to fetch sessions" }, { status: 500 });
+  }
+
+  return NextResponse.json({ sessions: data });
+}

@@ -1,0 +1,600 @@
+"use client";
+
+import React, {
+  useEffect,
+  useRef,
+  useState,
+  useCallback,
+  useMemo,
+} from "react";
+import { RotateCcw, Loader2, Volume2, VolumeX, Info, Timer, Clock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { useTypingSession } from "@/hooks/use-typing-session";
+import { SessionResultPanel } from "@/components/session/session-result-panel";
+import type { SessionResult } from "@/lib/typing/keystroke-engine";
+import type { TypingMode } from "@/lib/supabase/types";
+import { cn } from "@/lib/utils";
+
+interface TypingInterfaceProps {
+  mode: string;
+  topic?: string;
+  language?: string;
+}
+
+type LoadState = "idle" | "loading" | "ready" | "error";
+
+// Time preset options (in seconds). null = passage-completion (original behavior).
+const TIME_PRESETS = [
+  { label: "1 min",  seconds: 60 },
+  { label: "3 min",  seconds: 180 },
+  { label: "5 min",  seconds: 300 },
+  { label: "Custom", seconds: null },
+] as const;
+
+// ── Voice narration hook ──────────────────────────────────────
+function useVoiceNarration(text: string, enabled: boolean) {
+  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const [supported] = useState(
+    typeof window !== "undefined" && "speechSynthesis" in window
+  );
+  const [rate, setRate] = useState(0.85);
+  const [speaking, setSpeaking] = useState(false);
+
+  const speak = useCallback(() => {
+    if (!supported || !text) return;
+    window.speechSynthesis.cancel();
+    const utt = new SpeechSynthesisUtterance(text);
+    utt.rate = rate;
+    utt.onstart = () => setSpeaking(true);
+    utt.onend = () => setSpeaking(false);
+    utt.onerror = () => setSpeaking(false);
+    utteranceRef.current = utt;
+    window.speechSynthesis.speak(utt);
+  }, [text, rate, supported]);
+
+  const stop = useCallback(() => {
+    window.speechSynthesis.cancel();
+    setSpeaking(false);
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) stop();
+  }, [enabled, stop]);
+
+  return { supported, speaking, speak, stop, rate, setRate };
+}
+
+// ── Countdown display helper ──────────────────────────────────
+function formatTime(seconds: number) {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+// ── Main component ─────────────────────────────────────────────
+export function TypingInterface({ mode, topic, language }: TypingInterfaceProps) {
+  const [passage, setPassage] = useState("");
+  const [sources, setSources] = useState<Array<{ title: string; url: string }>>([]);
+  const [loadState, setLoadState] = useState<LoadState>("idle");
+  const [voiceEnabled, setVoiceEnabled] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [isOffline, setIsOffline] = useState(false);
+
+  // ── Time mode state ──────────────────────────────────────────
+  // null = no time limit (passage-completion mode)
+  const [timeLimit, setTimeLimit] = useState<number | null>(null);
+  const [timeLeft, setTimeLeft] = useState<number | null>(null);
+  const [customMinutes, setCustomMinutes] = useState("2");
+  const [showCustomInput, setShowCustomInput] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const typingMode = (
+    ["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose", "ghost"].includes(mode)
+      ? mode
+      : "code"
+  ) as TypingMode;
+
+  // ── Passage loading ─────────────────────────────────────────
+  const loadPassage = useCallback(async () => {
+    setLoadState("loading");
+    try {
+      if (typingMode === "topic" && topic) {
+        const res = await fetch("/api/topic-corpus", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ topic }),
+        });
+        if (!res.ok) throw new Error("Topic fetch failed");
+        const data = await res.json() as { text: string; sources?: Array<{ title: string; url: string }> };
+        setPassage(data.text);
+        setSources(data.sources ?? []);
+      } else {
+        const res = await fetch("/api/generate-corpus", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: typingMode === "topic" || typingMode === "interview" || typingMode === "compose" || typingMode === "ghost"
+              ? "casual"
+              : typingMode,
+            language: language ?? "javascript",
+          }),
+        });
+        if (!res.ok) throw new Error("Corpus fetch failed");
+        const data = await res.json() as { text: string; source?: string };
+        setPassage(data.text);
+        if (data.source === "fallback") setIsOffline(true);
+      }
+      setLoadState("ready");
+    } catch {
+      setLoadState("error");
+    }
+  }, [typingMode, topic, language]);
+
+  useEffect(() => {
+    loadPassage();
+  }, [loadPassage]);
+
+  // ── Typing session ──────────────────────────────────────────
+  const { status, position, wpm, accuracy, result, handleKeyPress, forceComplete, reset } =
+    useTypingSession({
+      passage,
+      mode: typingMode,
+      onComplete: async (res: SessionResult) => {
+        // Stop timer when session completes (passage finished before time)
+        if (timerRef.current) {
+          clearInterval(timerRef.current);
+          timerRef.current = null;
+        }
+        // Fire-and-forget — save session to API
+        fetch("/api/sessions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mode: typingMode,
+            wpm: res.wpm,
+            accuracy: res.accuracy,
+            duration_ms: res.durationMs,
+            char_count: res.charCount,
+            keystroke_log: res.keystrokeLog,
+            category_latency: res.categoryLatency,
+            finger_latency: res.fingerLatency,
+            topic,
+          }),
+        }).catch(() => {/* ignore — offline queue handles this */});
+      },
+    });
+
+  // ── Start countdown when typing begins ──────────────────────
+  // We watch for status switching idle→active and start the interval then.
+  const prevStatusRef = useRef(status);
+  useEffect(() => {
+    const wasIdle = prevStatusRef.current === "idle";
+    prevStatusRef.current = status;
+
+    if (wasIdle && status === "active" && timeLimit !== null) {
+      // Start countdown
+      setTimeLeft(timeLimit);
+      if (timerRef.current) clearInterval(timerRef.current);
+      timerRef.current = setInterval(() => {
+        setTimeLeft((prev) => {
+          if (prev === null || prev <= 1) {
+            clearInterval(timerRef.current!);
+            timerRef.current = null;
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    }
+  }, [status, timeLimit]);
+
+  // ── Force complete when timeLeft hits 0 ─────────────────────
+  useEffect(() => {
+    if (timeLeft === 0 && status === "active") {
+      forceComplete();
+    }
+  }, [timeLeft, status, forceComplete]);
+
+  // ── Cleanup timer on unmount ─────────────────────────────────
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
+
+  // ── Keyboard capture ────────────────────────────────────────
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (status === "completed") return;
+      if (loadState !== "ready") return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "Tab") { e.preventDefault(); return; }
+      if (e.key === "Escape") return;
+      e.preventDefault();
+      // Map Enter → "\n" to match newline chars in the passage
+      handleKeyPress(e.key === "Enter" ? "\n" : e.key);
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [status, loadState, handleKeyPress]);
+
+  // Focus the container on mount
+  useEffect(() => {
+    containerRef.current?.focus();
+  }, [loadState]);
+
+  // ── Voice narration ─────────────────────────────────────────
+  const { supported: voiceSupported, speaking, speak, stop, rate, setRate } =
+    useVoiceNarration(passage, voiceEnabled);
+
+  // ── Passage rendering ────────────────────────────────────────
+  const renderedChars = useMemo(() => {
+    if (!passage) return null;
+    return passage.split("").map((char, i) => {
+      let state: "correct" | "error" | "cursor" | "pending" = "pending";
+      if (i < position) {
+        const log = result?.keystrokeLog[i];
+        state = log?.correct === false ? "error" : "correct";
+      } else if (i === position) {
+        state = "cursor";
+      }
+
+      const isNewline = char === "\n";
+      return (
+        <span
+          key={i}
+          className={cn(
+            "relative",
+            state === "correct" && "char-correct",
+            state === "error" && "char-error",
+            state === "pending" && "char-pending",
+            state === "cursor" && "char-cursor",
+            isNewline && "block"
+          )}
+          aria-hidden
+        >
+          {isNewline ? "\n" : char === " " ? "\u00A0" : char}
+        </span>
+      );
+    });
+  }, [passage, position, result]);
+
+  // ── Handle result/reset ──────────────────────────────────────
+  const handleReset = useCallback(() => {
+    // Stop any running timer
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    setTimeLeft(null);
+    reset();
+    setSources([]);
+    setIsOffline(false);
+    loadPassage();
+  }, [reset, loadPassage]);
+
+  // ── Time preset selection ────────────────────────────────────
+  const handlePresetSelect = useCallback((seconds: number | null) => {
+    if (seconds === null) {
+      setShowCustomInput(true);
+      setTimeLimit(null);
+    } else {
+      setShowCustomInput(false);
+      setTimeLimit(seconds);
+    }
+    setTimeLeft(null);
+  }, []);
+
+  const handleCustomConfirm = useCallback(() => {
+    const mins = parseFloat(customMinutes);
+    if (!isNaN(mins) && mins > 0 && mins <= 60) {
+      setTimeLimit(Math.round(mins * 60));
+      setShowCustomInput(false);
+    }
+  }, [customMinutes]);
+
+  // ── Mode label ───────────────────────────────────────────────
+  const MODE_LABELS: Partial<Record<TypingMode, string>> = {
+    code: "Code",
+    academic: "Academic",
+    casual: "Casual",
+    syntax: "Syntax",
+    custom: "Custom",
+    topic: "Topic Research",
+    interview: "Interview Sim",
+    compose: "Compose",
+    ghost: "Ghost Race",
+  };
+
+  // ── Timer urgency color ──────────────────────────────────────
+  const timerColor =
+    timeLeft !== null && timeLeft <= 10
+      ? "text-destructive font-bold"
+      : timeLeft !== null && timeLeft <= 30
+      ? "text-[--warning-text]"
+      : "text-foreground";
+
+  if (status === "completed" && result) {
+    return (
+      <div className="container-main py-12">
+        <SessionResultPanel
+          result={result}
+          mode={typingMode}
+          onRetry={handleReset}
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div className="container-main py-8 md:py-12 flex flex-col gap-6">
+
+      {/* ── Time mode selector (shown when idle) ─────────────── */}
+      {status === "idle" && loadState === "ready" && (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center gap-2">
+            <Timer size={13} className="text-muted-foreground" />
+            <span className="eyebrow">Time Limit</span>
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            {/* No limit option */}
+            <button
+              onClick={() => { setTimeLimit(null); setTimeLeft(null); setShowCustomInput(false); }}
+              className={cn(
+                "px-3 py-1.5 rounded border text-xs font-mono transition-colors",
+                timeLimit === null && !showCustomInput
+                  ? "bg-foreground text-background border-foreground"
+                  : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"
+              )}
+            >
+              No limit
+            </button>
+
+            {/* Preset buttons */}
+            {TIME_PRESETS.map((preset) => {
+              const isActive = preset.seconds !== null
+                ? timeLimit === preset.seconds && !showCustomInput
+                : showCustomInput;
+              return (
+                <button
+                  key={preset.label}
+                  onClick={() => handlePresetSelect(preset.seconds)}
+                  className={cn(
+                    "px-3 py-1.5 rounded border text-xs font-mono transition-colors",
+                    isActive
+                      ? "bg-foreground text-background border-foreground"
+                      : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"
+                  )}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+
+            {/* Custom input (inline) */}
+            {showCustomInput && (
+              <div className="flex items-center gap-1.5 animate-fade-up">
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={customMinutes}
+                  onChange={(e) => setCustomMinutes(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleCustomConfirm(); }}
+                  className="w-16 px-2 py-1.5 rounded border border-border bg-background text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                  placeholder="min"
+                  autoFocus
+                />
+                <span className="text-xs text-muted-foreground font-mono">min</span>
+                <button
+                  onClick={handleCustomConfirm}
+                  className="px-2.5 py-1.5 rounded border border-border text-xs font-mono hover:bg-accent transition-colors"
+                >
+                  Set
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Confirm label */}
+          {timeLimit !== null && (
+            <p className="text-xs text-muted-foreground font-mono">
+              <Clock size={11} className="inline mr-1 opacity-60" />
+              Timer starts on your first keystroke · Session ends when time runs out
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* ── Header row ───────────────────────────────────────── */}
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3">
+          <Badge variant="square" className="text-xs">
+            {MODE_LABELS[typingMode] ?? mode}
+          </Badge>
+          {topic && (
+            <span className="text-xs text-muted-foreground font-mono truncate max-w-48">
+              {topic}
+            </span>
+          )}
+          {/* Active time limit badge */}
+          {timeLimit !== null && status === "idle" && (
+            <span className="text-xs font-mono text-muted-foreground border border-border rounded px-2 py-0.5">
+              {formatTime(timeLimit)}
+            </span>
+          )}
+        </div>
+
+        {/* Real-time stats + countdown */}
+        {status === "active" && (
+          <div className="flex items-center gap-6">
+            {/* Countdown */}
+            {timeLeft !== null && (
+              <div className="text-center">
+                <div className={cn("font-mono font-semibold text-lg tabular-nums", timerColor)}>
+                  {formatTime(timeLeft)}
+                </div>
+                <div className="eyebrow">TIME</div>
+              </div>
+            )}
+            <div className="text-center">
+              <div className="font-mono font-semibold text-lg tabular-nums">{wpm}</div>
+              <div className="eyebrow">WPM</div>
+            </div>
+            <div className="text-center">
+              <div className="font-mono font-semibold text-lg tabular-nums">{accuracy}%</div>
+              <div className="eyebrow">ACC</div>
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          {/* Voice toggle — topic mode only */}
+          {typingMode === "topic" && voiceSupported && (
+            <button
+              onClick={() => {
+                setVoiceEnabled((v) => !v);
+                if (!voiceEnabled) speak(); else stop();
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+              aria-label={voiceEnabled ? "Disable voice narration" : "Enable voice narration"}
+              title="Read aloud (Web Speech API)"
+            >
+              {voiceEnabled ? <Volume2 size={12} /> : <VolumeX size={12} />}
+              {voiceEnabled ? "Narrating" : "Read aloud"}
+            </button>
+          )}
+
+          <button
+            onClick={handleReset}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+            aria-label="New passage"
+          >
+            <RotateCcw size={12} aria-hidden />
+            New
+          </button>
+        </div>
+      </div>
+
+      {/* Offline callout */}
+      {isOffline && (
+        <div className="callout callout-info text-sm flex items-start gap-2">
+          <Info size={14} className="shrink-0 mt-0.5" aria-hidden />
+          <span>
+            Practicing offline — AI-generated content will resume when you&apos;re back online.
+          </span>
+        </div>
+      )}
+
+      {/* Typing surface */}
+      <div
+        ref={containerRef}
+        tabIndex={0}
+        role="textbox"
+        aria-label="Typing area"
+        aria-multiline
+        aria-readonly={status === "completed"}
+        aria-describedby="typing-instructions"
+        className={cn(
+          "typing-surface p-6 min-h-48 rounded",
+          "focus:outline-none focus:ring-2 focus:ring-ring/30",
+          "cursor-text select-none overflow-hidden",
+          "relative"
+        )}
+        onFocus={() => inputRef.current?.focus()}
+      >
+        {loadState === "loading" && (
+          <div className="flex items-center gap-2 text-muted-foreground text-sm">
+            <Loader2 size={14} className="animate-spin" aria-hidden />
+            Generating passage...
+          </div>
+        )}
+
+        {loadState === "error" && (
+          <div className="text-sm text-destructive">
+            Failed to load passage.{" "}
+            <button
+              onClick={loadPassage}
+              className="underline hover:no-underline"
+            >
+              Try again
+            </button>
+          </div>
+        )}
+
+        {loadState === "ready" && passage && (
+          <div
+            className="whitespace-pre-wrap leading-[1.75] tracking-wide break-words max-w-full"
+            aria-live="off"
+          >
+            {renderedChars}
+          </div>
+        )}
+
+        {/* Hidden input to keep keyboard open on mobile */}
+        <input
+          ref={inputRef}
+          className="sr-only"
+          aria-hidden="true"
+          readOnly
+          tabIndex={-1}
+        />
+      </div>
+
+      <p id="typing-instructions" className="sr-only">
+        Start typing the passage above. The text will highlight as you type. Press Backspace to correct errors.
+      </p>
+
+      {/* Status hint */}
+      {loadState === "ready" && status === "idle" && (
+        <p className="text-xs text-muted-foreground text-center font-mono">
+          {timeLimit !== null
+            ? `${formatTime(timeLimit)} · Start typing to begin the countdown · Backspace to correct`
+            : "Start typing to begin · Backspace to correct · Tab ignored"}
+        </p>
+      )}
+
+      {/* Voice rate control */}
+      {typingMode === "topic" && voiceEnabled && voiceSupported && (
+        <div className="flex items-center gap-3 text-xs text-muted-foreground">
+          <span className="font-mono">Speed</span>
+          <input
+            type="range"
+            min={0.5}
+            max={1.5}
+            step={0.05}
+            value={rate}
+            onChange={(e) => setRate(Number(e.target.value))}
+            className="w-32 accent-foreground"
+            aria-label="Narration speed"
+          />
+          <span className="font-mono tabular-nums">{rate.toFixed(2)}x</span>
+        </div>
+      )}
+
+      {/* Topic sources */}
+      {typingMode === "topic" && sources.length > 0 && (
+        <div className="border-t border-border pt-4">
+          <p className="eyebrow mb-3">Sources</p>
+          <ul className="flex flex-col gap-1.5">
+            {sources.map((src, i) => (
+              <li key={i} className="text-xs">
+                <a
+                  href={src.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
+                >
+                  {src.title}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
