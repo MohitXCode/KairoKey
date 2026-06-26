@@ -111,6 +111,15 @@ export function checkAIRateLimit(userId: string, route: string): RateLimitResult
   });
 }
 
+/** 1 password reset email per address per hour — prevents spamming victim's inbox */
+export function checkPasswordResetEmailRateLimit(email: string): RateLimitResult {
+  return checkRateLimit({
+    key: `pwreset:email:${email.toLowerCase()}`,
+    limit: 1,
+    windowSeconds: 60 * 60,
+  });
+}
+
 /** Extract IP from request headers (supports Vercel/Cloudflare forwarding) */
 export function getIP(headers: Headers): string {
   return (

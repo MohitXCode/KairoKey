@@ -5,11 +5,11 @@ import { redirect } from "next/navigation";
 import { headers, cookies } from "next/headers";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { checkAuthRateLimit, checkSignupIPRateLimit, checkSignupEmailRateLimit, getIP } from "@/lib/rate-limit";
+import { checkAuthRateLimit, checkSignupIPRateLimit, checkSignupEmailRateLimit, checkPasswordResetEmailRateLimit, getIP } from "@/lib/rate-limit";
 import { validateEmail } from "@/lib/auth/email-validator";
 import { verifyTurnstile } from "@/lib/auth/turnstile";
 import { validatePassword } from "@/lib/password-policy";
-import { sendOTPEmail, sendWelcomeEmail, sendPasswordResetEmail } from "@/lib/email/resend";
+import { sendOTPEmail, sendWelcomeEmail, sendPasswordResetEmail, sendPasswordChangedEmail } from "@/lib/email/resend";
 import { generateOTP, hashOTP, verifyOTP } from "@/lib/otp";
 import { encryptSession, decryptSession } from "@/lib/session-crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -250,7 +250,7 @@ export async function logoutAction(): Promise<void> {
   redirect("/");
 }
 
-// ── Forgot Password: generate signed token, send via Resend ──
+// -- Forgot Password: generate signed token, send via Resend
 
 export async function sendPasswordResetAction(
   _prevState: AuthState,
@@ -259,8 +259,9 @@ export async function sendPasswordResetAction(
   const headersList = await headers();
   const ip = getIP(headersList);
 
-  const rl = checkAuthRateLimit(ip);
-  if (!rl.success) {
+  // [1] IP rate limit (5/IP/15min)
+  const ipRl = checkAuthRateLimit(ip);
+  if (!ipRl.success) {
     return { error: "Too many attempts. Please try again in 15 minutes." };
   }
 
@@ -269,20 +270,39 @@ export async function sendPasswordResetAction(
     return { fieldErrors: { email: ["Please enter a valid email address."] } };
   }
 
+  // [2] Per-email rate limit (1 reset email/hour)
+  // Prevents attacker from spamming victim's inbox with reset emails
+  const emailRl = checkPasswordResetEmailRateLimit(email);
+  if (!emailRl.success) {
+    // Still return success to prevent enumeration — just don't send
+    return { success: true, email };
+  }
+
   const admin = createAdminClient();
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
-  // Look up the user (if no account, we still show success — no enumeration)
-  const { data: { users }, error: listErr } = await admin.auth.admin.listUsers();
-  if (!listErr) {
-    const match = users.find((u) => u.email?.toLowerCase() === email);
-    if (match) {
-      // Build a signed reset token valid for 30 minutes
+  // [3] Look up user via profiles table (avoids loading all auth.users)
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("user_id")
+    .eq("email", email)
+    .maybeSingle();
+
+  if (profile?.user_id) {
+    // [4] Get current user to read pw_reset_invalidated_at from metadata
+    const { data: { user } } = await admin.auth.admin.getUserById(profile.user_id);
+
+    if (user) {
+      const issuedAt = Date.now();
+
+      // [5] Token includes issuedAt — used to enforce single-use after reset
       const token = encryptSession({
-        userId: match.id,
-        email: match.email,
-        expiresAt: Date.now() + 30 * 60 * 1000,
+        userId: user.id,
+        email: user.email,
+        issuedAt,
+        expiresAt: issuedAt + 30 * 60 * 1000, // 30 minutes
       });
+
       const resetUrl = `${appUrl}/reset-password?token=${encodeURIComponent(token)}`;
       await sendPasswordResetEmail(email, resetUrl);
     }
@@ -292,7 +312,8 @@ export async function sendPasswordResetAction(
   return { success: true, email };
 }
 
-// ── Reset Password: verify signed token, update via admin client ──
+
+// -- Reset Password: verify signed token, update via admin client
 
 export async function resetPasswordAction(
   _prevState: AuthState,
@@ -319,23 +340,69 @@ export async function resetPasswordAction(
     return { fieldErrors: { password: policyResult.errors } };
   }
 
-  // Decrypt and verify the signed token
+  // [1] Decrypt and verify the signed token
   const payload = decryptSession(token);
-  if (!payload || typeof payload.userId !== "string" || typeof payload.expiresAt !== "number") {
+  if (
+    !payload ||
+    typeof payload.userId !== "string" ||
+    typeof payload.expiresAt !== "number" ||
+    typeof payload.issuedAt !== "number"
+  ) {
     return { error: "Invalid reset link. Please request a new one." };
   }
 
+  // [2] Check expiry (30 min)
   if (Date.now() > payload.expiresAt) {
     return { error: "This reset link has expired (30 min limit). Please request a new one." };
   }
 
-  // Update password via admin client — no active session needed
   const admin = createAdminClient();
-  const { error } = await admin.auth.admin.updateUserById(payload.userId, { password });
 
-  if (error) {
-    console.error("[resetPasswordAction] admin.updateUserById error:", error.message);
+  // [3] Check single-use: token must have been issued AFTER the last invalidation
+  // After each successful reset, we stamp pw_reset_invalidated_at in user_metadata.
+  // Any token issued before that stamp is permanently dead.
+  const { data: { user: currentUser }, error: lookupErr } =
+    await admin.auth.admin.getUserById(payload.userId);
+
+  if (lookupErr || !currentUser) {
+    return { error: "Account not found. Please request a new reset link." };
+  }
+
+  const invalidatedAt: number =
+    (currentUser.user_metadata?.pw_reset_invalidated_at as number) ?? 0;
+
+  if (payload.issuedAt <= invalidatedAt) {
+    // Token was issued before (or at the same time as) last use — replay blocked
+    return {
+      error: "This reset link has already been used. Please request a new one.",
+    };
+  }
+
+  // [4] Update password
+  const { error: updateErr } = await admin.auth.admin.updateUserById(
+    payload.userId,
+    { password }
+  );
+
+  if (updateErr) {
+    console.error("[resetPasswordAction] updateUserById error:", updateErr.message);
     return { error: "Failed to update password. Please try again." };
+  }
+
+  // [5] Invalidate this token (and all previously issued tokens)
+  // Stamp pw_reset_invalidated_at = now — any token with issuedAt <= this is dead
+  await admin.auth.admin.updateUserById(payload.userId, {
+    user_metadata: {
+      ...currentUser.user_metadata,
+      pw_reset_invalidated_at: Date.now(),
+    },
+  });
+
+  // [6] Send "password changed" notification to user's inbox
+  // Alerts them immediately if this was an attacker who got hold of their link
+  const userEmail = currentUser.email;
+  if (userEmail) {
+    void sendPasswordChangedEmail(userEmail);
   }
 
   return { success: true };
