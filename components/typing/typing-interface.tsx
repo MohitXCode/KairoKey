@@ -350,18 +350,11 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     useVoiceNarration(passage, voiceEnabled);
 
   // ── Passage rendering ────────────────────────────────────────
-  // Only render characters up to a visible window to keep DOM small
-  // for very long streaming passages
-  const RENDER_WINDOW = 2000; // chars
-  const renderStart = Math.max(0, position - 300);
-  const renderEnd = Math.min(passage.length, position + RENDER_WINDOW);
-  const visiblePassage = passage.slice(renderStart, renderEnd);
-  const positionOffset = renderStart;
-
+  // Render the full passage — chunks are small (~80 words each) so
+  // there is no performance issue, and slicing caused text to slide left.
   const renderedChars = useMemo(() => {
     if (!passage) return null;
-    return visiblePassage.split("").map((char, localIdx) => {
-      const i = localIdx + positionOffset;
+    return passage.split("").map((char, i) => {
       let state: "correct" | "error" | "cursor" | "pending" = "pending";
       if (i < position) {
         const log = result?.keystrokeLog[i];
@@ -387,7 +380,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         </span>
       );
     });
-  }, [visiblePassage, positionOffset, position, result]);
+  }, [passage, position, result]);
 
   // ── Progress through current streaming chunk ─────────────────
   const chunkProgress = useStreamingMode && passage.length > 0
