@@ -72,7 +72,7 @@ export async function proxy(request: NextRequest) {
     "font-src 'self' https://fonts.gstatic.com",
     "img-src 'self' data: blob: https:",
     "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.groq.com https://api.mistral.ai https://api.tavily.com",
-    "media-src 'self'",
+    "media-src 'self' https://res.cloudinary.com",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",

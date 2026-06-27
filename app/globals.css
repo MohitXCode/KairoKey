@@ -820,6 +820,176 @@ body {
   animation: save-pulse 0.8s ease infinite;
 }
 
+/* ─────────────────────────────────────────────
+   VIDEO SHOWCASE — browser-chrome product demo
+   ─────────────────────────────────────────────  */
+
+/* Outer positioning wrapper */
+.video-showcase-frame {
+  position: relative;
+  max-width: 960px;
+  margin-inline: auto;
+  /* Override base reveal so it also scales up */
+  transform: translateY(1.5rem) scale(0.97);
+  transition: opacity 0.7s ease, transform 0.7s var(--ease-out-smooth);
+}
+.video-showcase-frame.revealed {
+  transform: translateY(0) scale(1);
+}
+
+/* Ambient glow halo behind the frame */
+.video-showcase-glow {
+  position: absolute;
+  inset: -24px;
+  background: conic-gradient(
+    from 200deg,
+    var(--glow-4),
+    var(--glow-6),
+    var(--glow-7),
+    var(--glow-1),
+    var(--glow-4)
+  );
+  filter: blur(60px);
+  --video-glow-lo: 0.14;
+  --video-glow-hi: 0.22;
+  border-radius: 2rem;
+  animation: video-glow-breathe 6s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+.dark .video-showcase-glow {
+  --video-glow-lo: 0.24;
+  --video-glow-hi: 0.38;
+}
+
+/* Chrome outer box */
+.video-showcase-chrome {
+  position: relative;
+  z-index: 1;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background-color: var(--code-bg);
+  box-shadow:
+    0 2px 4px oklch(0 0 0 / 0.06),
+    0 8px 32px oklch(0 0 0 / 0.10),
+    0 24px 64px oklch(0 0 0 / 0.08);
+}
+.dark .video-showcase-chrome {
+  box-shadow:
+    0 2px 4px oklch(0 0 0 / 0.30),
+    0 8px 32px oklch(0 0 0 / 0.40),
+    0 24px 64px oklch(0 0 0 / 0.30);
+}
+
+/* Browser top bar */
+.video-showcase-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  background-color: oklch(0.13 0.005 60);
+  border-bottom: 1px solid var(--code-border);
+}
+
+/* Traffic-light dots */
+.video-dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* URL pill in the bar */
+.video-showcase-url {
+  margin-left: 10px;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: oklch(0.55 0 0);
+  letter-spacing: 0.02em;
+  background-color: oklch(0.10 0 0);
+  border: 1px solid oklch(0.22 0 0);
+  border-radius: 4px;
+  padding: 3px 10px;
+  max-width: 260px;
+}
+
+/* The video itself */
+.video-showcase-video {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background-color: var(--code-bg);
+}
+
+/* Wrapper gives the mute button a positioning context */
+.video-showcase-video-wrap {
+  position: relative;
+}
+
+/* Mute / unmute pill button */
+.video-mute-btn {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid oklch(1 0 0 / 0.15);
+  background: oklch(0 0 0 / 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: oklch(0.85 0 0);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background var(--duration-base) ease,
+              border-color var(--duration-base) ease,
+              color var(--duration-base) ease,
+              transform var(--duration-base) ease;
+  z-index: 10;
+}
+.video-mute-btn:hover {
+  background: oklch(0 0 0 / 0.75);
+  border-color: oklch(1 0 0 / 0.30);
+  color: oklch(1 0 0);
+  transform: scale(1.04);
+}
+.video-mute-btn:active {
+  transform: scale(0.97);
+}
+.video-mute-btn svg {
+  flex-shrink: 0;
+}
+
+/* Glow breathing animation */
+@keyframes video-glow-breathe {
+  0%, 100% { opacity: var(--video-glow-lo, 0.14); transform: scale(1); }
+  50%       { opacity: var(--video-glow-hi, 0.22); transform: scale(1.03); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-showcase-glow {
+    animation: none !important;
+  }
+  .video-showcase-frame {
+    transform: none !important;
+    transition: opacity 0.5s ease !important;
+  }
+}
+
 /* ── Analytics panel animations ─────────────────────────────── */
 @keyframes fade-up-stat {
   from {
