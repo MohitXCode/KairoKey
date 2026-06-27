@@ -437,7 +437,8 @@ body {
 
 @keyframes cursor-blink {
   0%, 100% { opacity: 1; }
-  50%       { opacity: 0; }
+  45%       { opacity: 1; }
+  55%       { opacity: 0; }
 }
 
 @keyframes live-pulse {
@@ -567,29 +568,35 @@ body {
   border: 1px solid var(--code-border);
   border-radius: var(--radius);
   caret-color: var(--ring);
+  overflow-y: auto;
+  scroll-behavior: smooth;
 }
 
 /* Correctly typed characters — always green */
 .char-correct {
-  color: #16a34a; /* green-600 — visible on white and dark boards */
+  color: #16a34a;
+  transition: color 70ms ease, opacity 70ms ease;
 }
 
 /* Incorrectly typed characters — always red */
 .char-error {
-  color: #dc2626; /* red-600 */
-  background-color: rgba(220, 38, 38, 0.12);
+  color: #dc2626;
+  background-color: rgba(220, 38, 38, 0.10);
   border-radius: 2px;
+  transition: color 70ms ease, background-color 70ms ease;
 }
 
 /* Not yet typed characters */
 .char-pending {
-  opacity: 0.6;
+  opacity: 0.4;
+  transition: color 70ms ease, opacity 70ms ease;
 }
 
-/* Active cursor */
+/* Active cursor — smooth ease-in-out blink, absorb border with negative margin */
 .char-cursor {
-  border-left: 2px solid var(--ring);
-  animation: cursor-blink 1s step-end infinite;
+  border-left: 2px solid currentColor;
+  margin-left: -1px;
+  animation: cursor-blink 1.1s ease-in-out infinite;
 }
 
 /* Type-ahead highlight */

@@ -610,6 +610,13 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
 
   useEffect(() => { containerRef.current?.focus(); }, [loadState]);
 
+  // ── Scroll cursor into view on each keystroke ─────────────────
+  useEffect(() => {
+    if (status !== "active") return;
+    const cursor = containerRef.current?.querySelector(".char-cursor");
+    cursor?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [position, status]);
+
   // ── Voice ────────────────────────────────────────────────────
   const { supported: voiceSupported, speaking, speak, stop, rate, setRate } =
     useVoiceNarration(passage, voiceEnabled, position, status);
