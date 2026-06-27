@@ -219,7 +219,7 @@ function WPMTimeline({ keystrokeLog }: { keystrokeLog: SessionResult["keystrokeL
   const CHART_H = 150;                   // visible chart height
   const Y_AXIS_W = 36;                   // left column for y labels
   const X_AXIS_H = 20;                   // bottom strip for x labels
-  const PAD_TOP   = 24;                  // room above curve for peak badge
+  const PAD_TOP = 24;                  // room above curve for peak badge
   const PAD_RIGHT = 8;
   const TOTAL_H = PAD_TOP + CHART_H + X_AXIS_H;
   const W = cw;                          // full container width
@@ -228,14 +228,14 @@ function WPMTimeline({ keystrokeLog }: { keystrokeLog: SessionResult["keystrokeL
   const chartT = PAD_TOP;               // chart area top y
 
   // ── Stats ───────────────────────────────────────────────────────
-  const maxWpm  = Math.max(...points.map((p) => p.wpm));
-  const minWpm  = Math.max(0, Math.min(...points.map((p) => p.wpm)) - 4);
-  const avgWpm  = Math.round(points.reduce((s, p) => s + p.wpm, 0) / points.length);
+  const maxWpm = Math.max(...points.map((p) => p.wpm));
+  const minWpm = Math.max(0, Math.min(...points.map((p) => p.wpm)) - 4);
+  const avgWpm = Math.round(points.reduce((s, p) => s + p.wpm, 0) / points.length);
   const peakIdx = points.reduce((b, p, i) => (p.wpm > points[b].wpm ? i : b), 0);
-  const range   = Math.max(maxWpm - minWpm, 1);
+  const range = Math.max(maxWpm - minWpm, 1);
 
   // ── Coordinate helpers ──────────────────────────────────────────
-  const tx = (i: number)   => chartL + (i / (points.length - 1)) * chartW;
+  const tx = (i: number) => chartL + (i / (points.length - 1)) * chartW;
   const ty = (wpm: number) => chartT + CHART_H - ((wpm - minWpm) / range) * CHART_H;
 
   // ── Smooth cubic bezier path ────────────────────────────────────
@@ -246,8 +246,8 @@ function WPMTimeline({ keystrokeLog }: { keystrokeLog: SessionResult["keystrokeL
     linePath += ` C ${coords[i].x + dx} ${coords[i].y}, ${coords[i + 1].x - dx} ${coords[i + 1].y}, ${coords[i + 1].x} ${coords[i + 1].y}`;
   }
   const fillPath = `${linePath} L ${coords[coords.length - 1].x} ${chartT + CHART_H} L ${coords[0].x} ${chartT + CHART_H} Z`;
-  const pathLen  = chartW * 2.5;
-  const avgY     = ty(avgWpm);
+  const pathLen = chartW * 2.5;
+  const avgY = ty(avgWpm);
 
   // ── Y ticks ─────────────────────────────────────────────────────
   const yTicks = [maxWpm, avgWpm, minWpm].filter(
@@ -314,7 +314,7 @@ function WPMTimeline({ keystrokeLog }: { keystrokeLog: SessionResult["keystrokeL
         >
           <defs>
             <linearGradient id="wpm-grad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%"   stopColor="var(--foreground)" stopOpacity="0.09" />
+              <stop offset="0%" stopColor="var(--foreground)" stopOpacity="0.09" />
               <stop offset="100%" stopColor="var(--foreground)" stopOpacity="0" />
             </linearGradient>
             <clipPath id="wpm-clip">
@@ -522,8 +522,8 @@ export function SessionResultPanel({ result, mode, onRetry }: SessionResultPanel
 
   const accuracyColor =
     result.accuracy >= 98 ? "#22c55e"
-    : result.accuracy >= 92 ? "#f59e0b"
-    : "#ef4444";
+      : result.accuracy >= 92 ? "#f59e0b"
+        : "#ef4444";
 
   return (
     <div
