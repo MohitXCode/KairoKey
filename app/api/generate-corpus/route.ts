@@ -121,20 +121,29 @@ export async function POST(request: NextRequest) {
 
   // Build AI prompt
   const systemPrompt = SYSTEM_PROMPTS[mode];
+
+  // Difficulty hint appended to every prompt
+  const difficultyHint =
+    difficulty === "beginner"
+      ? "DIFFICULTY: Easy. Use ONLY simple, common everyday words (think 3rd-grade vocabulary). Short, clear sentences under 10 words each. No abbreviations, no special symbols, no numbers, no brackets. The passage should feel effortless to type."
+      : difficulty === "advanced"
+      ? "DIFFICULTY: Hard. Use complex, technical vocabulary with long multi-clause sentences. Mix in plenty of special characters throughout: parentheses (), brackets [], braces {}, angle brackets <>, pipe |, underscore _, slash /, backslash \\, percent %, ampersand &, numbers 0-9 mixed into words and context. Make it genuinely challenging to type."
+      : "DIFFICULTY: Medium. Use moderate, everyday vocabulary with a mix of short and medium sentences. Include some punctuation: commas, dashes, colons, and parentheses. Vocabulary should be accessible but not trivial.";
+
   let userMessage = `Generate a ${mode} typing practice passage.`;
 
   if (mode === "code") {
     const langLabel = LANGUAGE_EXAMPLES[language ?? "javascript"] ?? language;
-    userMessage = `Generate a ${difficulty} ${langLabel} code snippet for typing practice. It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. Output raw code only, no markdown fences.`;
+    userMessage = `Generate a ${langLabel} code snippet for typing practice. ${difficultyHint.replace("DIFFICULTY: Easy.", "Keep functions simple and short.").replace("DIFFICULTY: Hard.", "Use complex patterns: generics, nested closures, operator overloads, regex, bitwise ops, dense syntax.").replace("DIFFICULTY: Medium.", "Use common patterns with moderate complexity.")} It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. Output raw code only, no markdown fences.`;
   } else if (mode === "academic") {
-    userMessage = `Generate a ${difficulty} academic paragraph for typing practice. It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. Output the paragraph only, no title.`;
+    userMessage = `Generate an academic paragraph for typing practice. ${difficultyHint} It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. Output the paragraph only, no title.`;
   } else if (mode === "casual") {
-    userMessage = `Generate a casual, readable paragraph for typing practice. It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. Output the paragraph only, no title.`;
+    userMessage = `Generate a casual, readable paragraph for typing practice. ${difficultyHint} It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. Output the paragraph only, no title.`;
   } else if (mode === "syntax") {
-    userMessage = `Generate a dense syntax-heavy text for typing practice. It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. Output raw text only.`;
+    userMessage = `Generate a syntax-heavy text for typing practice. ${difficultyHint} It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. Output raw text only.`;
   } else if (mode === "custom" && customText) {
     const safe = sanitizeForPrompt(customText);
-    userMessage = `Generate a typing practice passage on topic: "${safe}". It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. Output the passage only.`;
+    userMessage = `Generate a typing practice passage on topic: "${safe}". ${difficultyHint} It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. Output the passage only.`;
   }
 
   // Call AI — streaming chunks get a tighter token budget to prevent overrun

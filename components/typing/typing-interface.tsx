@@ -32,6 +32,28 @@ const TIME_PRESETS = [
   { label: "Custom", seconds: null },
 ] as const;
 
+// Difficulty presets
+const DIFFICULTY_PRESETS = [
+  {
+    value: "beginner" as const,
+    label: "Easy",
+    description: "Simple everyday words",
+    color: "text-emerald-500",
+  },
+  {
+    value: "intermediate" as const,
+    label: "Medium",
+    description: "Moderate vocabulary",
+    color: "text-amber-500",
+  },
+  {
+    value: "advanced" as const,
+    label: "Hard",
+    description: "Complex & special chars",
+    color: "text-rose-500",
+  },
+] as const;
+
 // Streaming mode kicks in for sessions > 60 seconds
 const STREAMING_THRESHOLD_SECONDS = 60;
 
@@ -82,18 +104,21 @@ function formatTime(seconds: number) {
 }
 
 // ── Fetch a single corpus chunk ───────────────────────────────
+type Difficulty = "beginner" | "intermediate" | "advanced";
+
 async function fetchChunk(
   typingMode: string,
   topic: string | undefined,
   language: string | undefined,
   durationSeconds: number | null,
-  isFirstChunk: boolean
+  isFirstChunk: boolean,
+  difficulty: Difficulty = "intermediate"
 ): Promise<{ text: string; offline?: boolean }> {
   if (typingMode === "topic" && topic) {
     const res = await fetch("/api/topic-corpus", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ topic }),
+      body: JSON.stringify({ topic, difficulty }),
     });
     if (!res.ok) throw new Error("Topic fetch failed");
     const data = await res.json() as { text: string; sources?: unknown[] };
@@ -113,6 +138,7 @@ async function fetchChunk(
     mode: apiMode,
     language: language ?? "javascript",
     chunkWords: CHUNK_WORDS,   // ← always 80 words, regardless of timeLimit
+    difficulty,
   };
 
   const res = await fetch("/api/generate-corpus", {
@@ -156,6 +182,9 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const [boardHeight, setBoardHeight] = useState(320);
   const [showBoardSettings, setShowBoardSettings] = useState(false);
 
+  // ── Difficulty ──────────────────────────────────────────────────
+  const [difficulty, setDifficulty] = useState<Difficulty>("intermediate");
+
   // Persist board prefs to localStorage
   useEffect(() => {
     const saved = localStorage.getItem("kk-board-prefs");
@@ -168,11 +197,14 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         if (p.boardHeight) setBoardHeight(p.boardHeight);
       } catch { /* ignore */ }
     }
+    const savedDifficulty = localStorage.getItem("kk-difficulty");
+    if (savedDifficulty) setDifficulty(savedDifficulty as Difficulty);
   }, []);
 
   useEffect(() => {
     localStorage.setItem("kk-board-prefs", JSON.stringify({ boardBg, boardText, fontSize, boardHeight }));
-  }, [boardBg, boardText, fontSize, boardHeight]);
+    localStorage.setItem("kk-difficulty", difficulty);
+  }, [boardBg, boardText, fontSize, boardHeight, difficulty]);
 
   // ── Time state ───────────────────────────────────────────────
   const [timeLimit, setTimeLimit] = useState<number | null>(null);
@@ -194,7 +226,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     if (isFetchingChunk) return;
     setIsFetchingChunk(true);
     try {
-      const { text, offline } = await fetchChunk(typingMode, topic, language, timeLimit, isFirst);
+      const { text, offline } = await fetchChunk(typingMode, topic, language, timeLimit, isFirst, difficulty);
       // Join chunks with a single space — continuous flow, no Enter key needed between chunks
       setPassage((prev) => (prev ? prev.trimEnd() + " " + text.trim() : text));
       if (offline) setIsOffline(true);
@@ -205,7 +237,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     } finally {
       setIsFetchingChunk(false);
     }
-  }, [isFetchingChunk, typingMode, topic, language, timeLimit]);
+  }, [isFetchingChunk, typingMode, topic, language, timeLimit, difficulty]);
 
   // ── Initial load ─────────────────────────────────────────────
   const loadInitial = useCallback(async () => {
@@ -220,7 +252,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     setIsStreaming(willStream);
 
     try {
-      const { text, offline } = await fetchChunk(typingMode, topic, language, timeLimit, true);
+      const { text, offline } = await fetchChunk(typingMode, topic, language, timeLimit, true, difficulty);
       setPassage(text);
       if (offline) setIsOffline(true);
       chunkCountRef.current = 1;
@@ -228,7 +260,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     } catch {
       setLoadState("error");
     }
-  }, [typingMode, topic, language, timeLimit]);
+  }, [typingMode, topic, language, timeLimit, difficulty]);
 
   useEffect(() => {
     loadInitial();
@@ -465,37 +497,96 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   return (
     <div className="container-main py-8 md:py-12 flex flex-col gap-6">
 
-      {/* ── Time mode selector (shown when idle) ─────────────── */}
+      {/* ── Time mode selector + Difficulty (shown when idle) ────── */}
       {status === "idle" && loadState === "ready" && (
-        <div className="flex flex-col gap-3">
-          <div className="flex items-center gap-2">
-            <Timer size={13} className="text-muted-foreground" />
-            <span className="eyebrow">Time Limit</span>
-          </div>
-          <div className="flex items-center gap-2 flex-wrap">
-            <button
-              onClick={() => { setTimeLimit(null); setTimeLeft(null); setShowCustomInput(false); }}
-              className={cn(
-                "px-3 py-1.5 rounded border text-xs font-mono transition-colors",
-                timeLimit === null && !showCustomInput
-                  ? "bg-foreground text-background border-foreground"
-                  : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"
-              )}
-            >
-              No limit
-            </button>
+        <div className="flex flex-col gap-4">
 
-            {TIME_PRESETS.map((preset) => {
-              const isActive = preset.seconds !== null
-                ? timeLimit === preset.seconds && !showCustomInput
-                : showCustomInput;
-              return (
+          {/* TIME LIMIT row */}
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <Timer size={13} className="text-muted-foreground" />
+              <span className="eyebrow">Time Limit</span>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                onClick={() => { setTimeLimit(null); setTimeLeft(null); setShowCustomInput(false); }}
+                className={cn(
+                  "px-3 py-1.5 rounded border text-xs font-mono transition-colors",
+                  timeLimit === null && !showCustomInput
+                    ? "bg-foreground text-background border-foreground"
+                    : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"
+                )}
+              >
+                No limit
+              </button>
+
+              {TIME_PRESETS.map((preset) => {
+                const isActive = preset.seconds !== null
+                  ? timeLimit === preset.seconds && !showCustomInput
+                  : showCustomInput;
+                return (
+                  <button
+                    key={preset.label}
+                    onClick={() => handlePresetSelect(preset.seconds)}
+                    className={cn(
+                      "px-3 py-1.5 rounded border text-xs font-mono transition-colors",
+                      isActive
+                        ? "bg-foreground text-background border-foreground"
+                        : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"
+                    )}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+
+              {showCustomInput && (
+                <div className="flex items-center gap-1.5 animate-fade-up">
+                  <input
+                    type="number" min={1} max={60}
+                    value={customMinutes}
+                    onChange={(e) => setCustomMinutes(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") handleCustomConfirm(); }}
+                    className="w-16 px-2 py-1.5 rounded border border-border bg-background text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    placeholder="min"
+                    autoFocus
+                  />
+                  <span className="text-xs text-muted-foreground font-mono">min</span>
+                  <button
+                    onClick={handleCustomConfirm}
+                    className="px-2.5 py-1.5 rounded border border-border text-xs font-mono hover:bg-accent transition-colors"
+                  >
+                    Set
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {timeLimit !== null && (
+              <p className="text-xs text-muted-foreground font-mono">
+                <Clock size={11} className="inline mr-1 opacity-60" />
+                Timer starts on your first keystroke · Session ends when time runs out
+                {useStreamingMode && (
+                  <span className="ml-2 opacity-80">· Content streams as you type</span>
+                )}
+              </p>
+            )}
+          </div>
+
+          {/* DIFFICULTY row */}
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <span className="eyebrow">Difficulty</span>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              {DIFFICULTY_PRESETS.map((preset) => (
                 <button
-                  key={preset.label}
-                  onClick={() => handlePresetSelect(preset.seconds)}
+                  key={preset.value}
+                  onClick={() => setDifficulty(preset.value)}
+                  title={preset.description}
                   className={cn(
                     "px-3 py-1.5 rounded border text-xs font-mono transition-colors",
-                    isActive
+                    difficulty === preset.value
                       ? "bg-foreground text-background border-foreground"
                       : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"
                   )}
@@ -545,6 +636,15 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
           <Badge variant="square" className="text-xs">
             {MODE_LABELS[typingMode] ?? mode}
           </Badge>
+          {/* Difficulty badge — always visible */}
+          <span className={cn(
+            "text-xs font-mono border rounded px-2 py-0.5",
+            difficulty === "beginner" && "border-emerald-500/40 text-emerald-600 dark:text-emerald-400",
+            difficulty === "intermediate" && "border-amber-500/40 text-amber-600 dark:text-amber-400",
+            difficulty === "advanced" && "border-rose-500/40 text-rose-600 dark:text-rose-400",
+          )}>
+            {DIFFICULTY_PRESETS.find(d => d.value === difficulty)?.label}
+          </span>
           {topic && (
             <span className="text-xs text-muted-foreground font-mono truncate max-w-48">
               {topic}
