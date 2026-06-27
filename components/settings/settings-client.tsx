@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { Download, Trash2, AlertTriangle, Check, Code2, BookOpen, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/lib/supabase/types";
 import type { Persona } from "@/lib/supabase/types";
@@ -35,18 +34,16 @@ export function SettingsClient({ profile, userEmail }: SettingsClientProps) {
 
   const handleSaveProfile = async () => {
     setSaveStatus("saving");
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) { setSaveStatus("error"); return; }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error } = await (supabase as any).from("profiles").upsert({
-      user_id: user.id,
-      display_name: displayName.trim(),
-      persona,
-    });
-
-    setSaveStatus(error ? "error" : "saved");
+    try {
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ displayName, persona }),
+      });
+      setSaveStatus(res.ok ? "saved" : "error");
+    } catch {
+      setSaveStatus("error");
+    }
     setTimeout(() => setSaveStatus("idle"), 2500);
   };
 
