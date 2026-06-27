@@ -15,6 +15,7 @@ import { SessionResultPanel } from "@/components/session/session-result-panel";
 import type { SessionResult } from "@/lib/typing/keystroke-engine";
 import type { TypingMode } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils";
+import { FontPicker, fontNameToCSSFamily, loadGoogleFont } from "@/components/typing/font-picker";
 
 interface TypingInterfaceProps {
   mode: string;
@@ -54,16 +55,8 @@ const DIFFICULTY_PRESETS = [
   },
 ] as const;
 
-// Font options for the board
-const FONT_OPTIONS = [
-  { label: "JetBrains Mono", value: "'JetBrains Mono', monospace" },
-  { label: "Fira Code",      value: "'Fira Code', monospace" },
-  { label: "Source Code Pro",value: "'Source Code Pro', monospace" },
-  { label: "Roboto Mono",    value: "'Roboto Mono', monospace" },
-  { label: "Inter",          value: "'Inter', sans-serif" },
-] as const;
-
-type FontValue = typeof FONT_OPTIONS[number]["value"];
+// Font options for the board live in font-picker.tsx
+const DEFAULT_FONT_CSS = fontNameToCSSFamily("JetBrains Mono");
 
 // Streaming mode kicks in for sessions > 60 seconds
 const STREAMING_THRESHOLD_SECONDS = 60;
@@ -191,7 +184,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const [boardText, setBoardText] = useState("#000000");
   const [fontSize, setFontSize] = useState(14);
   const [boardHeight, setBoardHeight] = useState(320);
-  const [fontFamily, setFontFamily] = useState<FontValue>("'JetBrains Mono', monospace");
+  const [fontFamily, setFontFamily] = useState<string>(DEFAULT_FONT_CSS);
   const [showBoardSettings, setShowBoardSettings] = useState(false);
 
   // ── Difficulty ──────────────────────────────────────────────────
@@ -207,7 +200,12 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         if (p.boardText)   setBoardText(p.boardText);
         if (p.fontSize)    setFontSize(p.fontSize);
         if (p.boardHeight) setBoardHeight(p.boardHeight);
-        if (p.fontFamily)  setFontFamily(p.fontFamily);
+        if (p.fontFamily) {
+          setFontFamily(p.fontFamily as string);
+          // Extract the name and pre-load the stylesheet
+          const name = (p.fontFamily as string).replace(/^'([^']+)'.*/, "$1");
+          loadGoogleFont(name);
+        }
       } catch { /* ignore */ }
     }
     const savedDifficulty = localStorage.getItem("kk-difficulty");
@@ -794,23 +792,10 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
               />
             </div>
 
-            {/* Font family — dropdown */}
+            {/* Font family — searchable picker */}
             <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
               <span>Font</span>
-              <select
-                value={fontFamily}
-                onChange={(e) => setFontFamily(e.target.value as FontValue)}
-                style={{ fontFamily }}
-                className="px-2 py-1 rounded border border-border bg-card text-foreground text-xs font-mono focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer"
-                aria-label="Board font family"
-                id="board-font-family"
-              >
-                {FONT_OPTIONS.map((f) => (
-                  <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>
-                    {f.label}
-                  </option>
-                ))}
-              </select>
+              <FontPicker value={fontFamily} onChange={setFontFamily} />
             </div>
 
             {/* Board height */}
@@ -832,7 +817,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
 
             {/* Reset to defaults */}
             <button
-              onClick={() => { setBoardBg("#ffffff"); setBoardText("#000000"); setFontSize(14); setBoardHeight(320); setFontFamily("'JetBrains Mono', monospace"); }}
+              onClick={() => { setBoardBg("#ffffff"); setBoardText("#000000"); setFontSize(14); setBoardHeight(320); setFontFamily(DEFAULT_FONT_CSS); }}
               className="ml-auto text-xs text-muted-foreground hover:text-foreground font-mono underline underline-offset-2 transition-colors"
               id="board-reset-defaults"
             >
