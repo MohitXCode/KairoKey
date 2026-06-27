@@ -162,11 +162,24 @@ export function LandingPage() {
         />
 
         <div className="container-main relative">
-          {/* Eyebrow */}
+          {/* Eyebrow — creator credit badge */}
           <div className="reveal mb-8 flex items-center gap-3">
-            <span className="eyebrow">KairoKey v3</span>
+            <span className="eyebrow">KairoKey</span>
             <span className="live-dot" aria-hidden />
-            <span className="eyebrow">AI-Adaptive Typing</span>
+            <span className="eyebrow">
+              Built with{" "}
+              <span className="text-red-400" aria-hidden="true">♥</span>{" "}
+              by{" "}
+              <a
+                href="https://mohitxcode.space"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="eyebrow hover:text-foreground transition-colors underline underline-offset-2 decoration-dotted decoration-muted-foreground/40 hover:decoration-foreground/40"
+                aria-label="mohitxcode — creator of KairoKey"
+              >
+                mohitxcode
+              </a>
+            </span>
           </div>
 
           {/* H1 */}
