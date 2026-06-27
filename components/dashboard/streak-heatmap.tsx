@@ -1,33 +1,25 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Flame, Zap, CalendarDays } from "lucide-react";
+import { useMemo, useState, useRef, useEffect } from "react";
+import { Flame, Zap, CalendarDays, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // ── Types ─────────────────────────────────────────────────────────
 type Level = 0 | 1 | 2 | 3 | 4;
 
-interface Cell {
-  dateKey: string;
-  date: Date;
-  count: number;
-  level: Level;
-  isFuture: boolean;
-}
-
 interface StreakHeatmapProps {
-  /** ISO date strings of every typing session in the past year */
   activityDates: string[];
 }
 
 // ── Constants ─────────────────────────────────────────────────────
-const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-const CELL_PX  = 11;   // cell size
-const GAP_PX   = 2;    // gap between cells
-const STEP_PX  = CELL_PX + GAP_PX;   // 13px per column/row
-const DAY_LABEL_W = 26; // left gutter for day labels
+const MONTHS_FULL = ["January","February","March","April","May","June",
+                     "July","August","September","October","November","December"];
+const MONTHS_SHORT = ["Jan","Feb","Mar","Apr","May","Jun",
+                      "Jul","Aug","Sep","Oct","Nov","Dec"];
+const DAY_LABELS = ["S","M","T","W","T","F","S"];
+const CELL_PX = 34; // bigger cells for monthly view
 
-// Level → tailwind classes (matches KairoKey's emerald/success palette)
+// Level → style
 const LEVEL_STYLE: Record<Level, string> = {
   0: "bg-muted/50 border border-border/40",
   1: "bg-emerald-500/20 border border-emerald-500/30",
@@ -36,7 +28,6 @@ const LEVEL_STYLE: Record<Level, string> = {
   4: "bg-emerald-600 border border-emerald-700",
 };
 
-// ── Helpers ───────────────────────────────────────────────────────
 function getLevel(count: number): Level {
   if (count === 0) return 0;
   if (count === 1) return 1;
@@ -45,123 +36,139 @@ function getLevel(count: number): Level {
   return 4;
 }
 
-function dateKey(d: Date): string {
+function toYYYYMM(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function toYYYYMMDD(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-// ── Tooltip ───────────────────────────────────────────────────────
-function HeatTooltip({ cell, x, y }: { cell: Cell; x: number; y: number }) {
-  const label = cell.date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-  return (
-    <div
-      className="fixed z-50 pointer-events-none bg-card border border-border rounded px-2.5 py-1.5 text-xs font-mono shadow-lg"
-      style={{ left: x + 12, top: y - 36 }}
-    >
-      <span className="text-foreground font-semibold">
-        {cell.count === 0 ? "No sessions" : `${cell.count} session${cell.count !== 1 ? "s" : ""}`}
-      </span>
-      <span className="text-muted-foreground ml-1.5">{label}</span>
-    </div>
-  );
+function monthLabel(yyyymm: string) {
+  const [y, m] = yyyymm.split("-").map(Number);
+  return `${MONTHS_FULL[m - 1]} ${y}`;
 }
 
 // ── Main Component ─────────────────────────────────────────────────
 export function StreakHeatmap({ activityDates }: StreakHeatmapProps) {
-  const [hovered, setHovered] = useState<{ cell: Cell; x: number; y: number } | null>(null);
+  const today = useMemo(() => { const d = new Date(); d.setHours(0,0,0,0); return d; }, []);
+  const currentMonthKey = toYYYYMM(today);
 
-  const data = useMemo(() => {
-    // ── Build day-count map ─────────────────────────────────────
-    const counts = new Map<string, number>();
+  const [selectedMonth, setSelectedMonth] = useState(currentMonthKey);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  // ── Derived data ─────────────────────────────────────────────────
+  const { dayCounts, streakStats, availableMonths } = useMemo(() => {
+    // Build day-count map
+    const dayCounts = new Map<string, number>();
     for (const iso of activityDates) {
       const k = iso.slice(0, 10);
-      counts.set(k, (counts.get(k) ?? 0) + 1);
-    }
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const todayKey = dateKey(today);
-
-    // ── Build 52-week grid (Sun-Sat columns) ────────────────────
-    // Start on the Sunday 51 full weeks before this week's Sunday
-    const startDate = new Date(today);
-    startDate.setDate(today.getDate() - today.getDay() - 51 * 7);
-
-    const WEEKS = 52;
-    const weeks: Cell[][] = [];
-    const monthLabels: Array<{ month: string; weekIdx: number }> = [];
-    let curMonth = -1;
-
-    const cur = new Date(startDate);
-    for (let w = 0; w < WEEKS; w++) {
-      // Check if month changes at start of this week
-      if (cur.getMonth() !== curMonth) {
-        monthLabels.push({ month: MONTHS[cur.getMonth()], weekIdx: w });
-        curMonth = cur.getMonth();
-      }
-      const week: Cell[] = [];
-      for (let d = 0; d < 7; d++) {
-        const k = dateKey(cur);
-        const isFuture = cur > today;
-        const count = isFuture ? 0 : (counts.get(k) ?? 0);
-        week.push({ dateKey: k, date: new Date(cur), count, level: isFuture ? 0 : getLevel(count), isFuture });
-        cur.setDate(cur.getDate() + 1);
-      }
-      weeks.push(week);
+      dayCounts.set(k, (dayCounts.get(k) ?? 0) + 1);
     }
 
     // ── Current streak ──────────────────────────────────────────
     let currentStreak = 0;
     const probe = new Date(today);
-    // Start from today; if no session today, allow going back to yesterday
-    while (true) {
-      const k = dateKey(probe);
-      if (counts.has(k)) {
-        currentStreak++;
-        probe.setDate(probe.getDate() - 1);
-      } else if (k === todayKey && currentStreak === 0) {
-        // today not yet typed — check from yesterday
-        probe.setDate(probe.getDate() - 1);
-        if (!counts.has(dateKey(probe))) break;
+    // If today has no sessions yet, we still allow the streak from yesterday
+    const todayKey = toYYYYMMDD(today);
+    if (!dayCounts.has(todayKey)) probe.setDate(probe.getDate() - 1);
+    while (dayCounts.has(toYYYYMMDD(probe))) {
+      currentStreak++;
+      probe.setDate(probe.getDate() - 1);
+    }
+
+    // ── Longest streak (all time in data) ───────────────────────
+    let longestStreak = 0, streak = 0, totalActiveDays = 0;
+    const allKeys = [...dayCounts.keys()].sort();
+    let prev: Date | null = null;
+    for (const k of allKeys) {
+      totalActiveDays++;
+      const cur = new Date(k);
+      if (prev) {
+        const diff = (cur.getTime() - prev.getTime()) / 86400000;
+        streak = diff === 1 ? streak + 1 : 1;
       } else {
-        break;
+        streak = 1;
       }
+      longestStreak = Math.max(longestStreak, streak);
+      prev = cur;
     }
 
-    // ── Longest streak & active days ────────────────────────────
-    let longestStreak = 0;
-    let streak = 0;
-    let totalActiveDays = 0;
-    for (const week of weeks) {
-      for (const cell of week) {
-        if (cell.isFuture) continue;
-        if (cell.count > 0) {
-          streak++;
-          totalActiveDays++;
-          longestStreak = Math.max(longestStreak, streak);
-        } else {
-          streak = 0;
-        }
-      }
-    }
-
-    // ── This month sessions ─────────────────────────────────────
-    const thisM = today.getMonth();
-    const thisY = today.getFullYear();
-    const thisMonthSessions = activityDates.filter((iso) => {
+    // ── Available months (from data + current month) ─────────────
+    const monthSet = new Set<string>();
+    monthSet.add(currentMonthKey);
+    for (const iso of activityDates) {
       const d = new Date(iso);
-      return d.getMonth() === thisM && d.getFullYear() === thisY;
-    }).length;
+      if (!isNaN(d.getTime())) monthSet.add(toYYYYMM(d));
+    }
+    // Sort descending (newest first) and exclude future months
+    const availableMonths = [...monthSet]
+      .filter(m => m <= currentMonthKey)
+      .sort((a, b) => b.localeCompare(a));
 
-    return { weeks, monthLabels, currentStreak, longestStreak, totalActiveDays, thisMonthSessions };
-  }, [activityDates]);
+    return {
+      dayCounts,
+      streakStats: { currentStreak, longestStreak, totalActiveDays },
+      availableMonths,
+    };
+  }, [activityDates, today, currentMonthKey]);
 
-  const { weeks, monthLabels, currentStreak, longestStreak, totalActiveDays, thisMonthSessions } = data;
+  // ── Calendar grid for selected month ─────────────────────────────
+  const { calendarCells, monthSessionCount } = useMemo(() => {
+    const [year, month] = selectedMonth.split("-").map(Number);
+    const firstDay = new Date(year, month - 1, 1);
+    const lastDay  = new Date(year, month, 0);
+    const startDow = firstDay.getDay(); // 0=Sun
+    const daysInMonth = lastDay.getDate();
 
-  const gridW = 52 * STEP_PX - GAP_PX; // total grid width
+    // Pad leading empty cells
+    const cells: Array<{ day: number | null; count: number; level: Level; dateKey: string; isFuture: boolean }> = [];
+    for (let i = 0; i < startDow; i++) {
+      cells.push({ day: null, count: 0, level: 0, dateKey: "", isFuture: false });
+    }
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dt = new Date(year, month - 1, d);
+      const dk = toYYYYMMDD(dt);
+      const isFuture = dt > today;
+      const count = isFuture ? 0 : (dayCounts.get(dk) ?? 0);
+      cells.push({ day: d, count, level: isFuture ? 0 : getLevel(count), dateKey: dk, isFuture });
+    }
+    // Pad trailing to complete last row
+    while (cells.length % 7 !== 0) {
+      cells.push({ day: null, count: 0, level: 0, dateKey: "", isFuture: false });
+    }
+
+    // Count sessions for this month
+    const monthSessionCount = [...dayCounts.entries()]
+      .filter(([k]) => k.startsWith(selectedMonth))
+      .reduce((sum, [, v]) => sum + v, 0);
+
+    return { calendarCells: cells, monthSessionCount };
+  }, [selectedMonth, dayCounts, today]);
+
+  const { currentStreak, longestStreak, totalActiveDays } = streakStats;
+  const rows = Math.ceil(calendarCells.length / 7);
+  const isCurrentMonth = selectedMonth === currentMonthKey;
+
+  // Months available as "past" (excluding current)
+  const pastMonths = availableMonths.filter(m => m !== currentMonthKey);
 
   return (
     <div className="border border-border rounded bg-card p-6 flex flex-col gap-5">
-      {/* ── Header ──────────────────────────────────────────────── */}
+
+      {/* ── Header ─────────────────────────────────────────────── */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-2">
           <CalendarDays size={15} className="text-muted-foreground" />
@@ -171,117 +178,154 @@ export function StreakHeatmap({ activityDates }: StreakHeatmapProps) {
         {/* Streak stats */}
         <div className="flex items-center gap-4 flex-wrap">
           <div className="flex items-center gap-1.5 text-xs font-mono">
-            <Flame
-              size={13}
-              className={cn(
-                "transition-colors",
-                currentStreak > 0 ? "text-orange-500" : "text-muted-foreground"
-              )}
-            />
-            <span className="font-bold tabular-nums text-foreground">{currentStreak}</span>
+            <Flame size={13} className={cn("transition-colors", currentStreak > 0 ? "text-orange-500" : "text-muted-foreground")} />
+            <span className="font-bold tabular-nums">{currentStreak}</span>
             <span className="text-muted-foreground">day streak</span>
           </div>
           <div className="flex items-center gap-1.5 text-xs font-mono text-muted-foreground">
             <Zap size={12} />
-            <span className="tabular-nums text-foreground font-semibold">{longestStreak}</span>
+            <span className="font-semibold tabular-nums text-foreground">{longestStreak}</span>
             <span>best</span>
           </div>
           <div className="text-xs font-mono text-muted-foreground">
-            <span className="text-foreground font-semibold tabular-nums">{totalActiveDays}</span> active days
+            <span className="font-semibold tabular-nums text-foreground">{totalActiveDays}</span> active days
           </div>
         </div>
       </div>
 
-      {/* ── Grid ────────────────────────────────────────────────── */}
-      <div className="overflow-x-auto pb-1">
-        <div className="relative" style={{ width: DAY_LABEL_W + gridW + "px" }}>
+      {/* ── Month title + dropdown ───────────────────────────────── */}
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-sm font-mono font-semibold">
+            {monthLabel(selectedMonth)}
+            {isCurrentMonth && (
+              <span className="ml-2 text-xs font-normal text-muted-foreground">(current)</span>
+            )}
+          </p>
+          <p className="text-xs text-muted-foreground font-mono mt-0.5">
+            <span className="font-semibold text-foreground tabular-nums">{monthSessionCount}</span> sessions this month
+          </p>
+        </div>
 
-          {/* Month labels */}
-          <div
-            className="flex mb-2 text-[10px] font-mono text-muted-foreground"
-            style={{ marginLeft: DAY_LABEL_W + "px" }}
-          >
-            {monthLabels.map(({ month, weekIdx }, i) => {
-              const nextIdx = monthLabels[i + 1]?.weekIdx ?? 52;
-              const spanW = (nextIdx - weekIdx) * STEP_PX - GAP_PX;
-              return (
-                <div
-                  key={`${month}-${weekIdx}`}
-                  style={{ width: spanW + "px", flexShrink: 0 }}
-                  className="overflow-hidden whitespace-nowrap"
-                >
-                  {month}
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Day labels + week columns */}
-          <div className="flex" style={{ gap: GAP_PX + "px" }}>
-            {/* Day labels (Mon, Wed, Fri only) */}
-            <div
-              className="flex flex-col text-[9px] font-mono text-muted-foreground"
-              style={{ width: DAY_LABEL_W + "px", gap: GAP_PX + "px", flexShrink: 0 }}
+        {/* Past month dropdown — only shown when past months exist */}
+        {pastMonths.length > 0 && (
+          <div className="relative" ref={dropdownRef}>
+            <button
+              onClick={() => setDropdownOpen((v) => !v)}
+              className={cn(
+                "flex items-center gap-1.5 px-2.5 py-1.5 rounded border text-xs font-mono transition-colors",
+                dropdownOpen
+                  ? "border-foreground text-foreground bg-foreground/5"
+                  : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/50"
+              )}
             >
-              {["S","M","T","W","T","F","S"].map((label, i) => (
-                <div
-                  key={i}
-                  className="flex items-center justify-end pr-1.5"
-                  style={{ height: CELL_PX + "px" }}
-                >
-                  {/* Show Mon, Wed, Fri only */}
-                  {(i === 1 || i === 3 || i === 5) ? label : ""}
-                </div>
-              ))}
-            </div>
+              {isCurrentMonth ? "History" : MONTHS_SHORT[parseInt(selectedMonth.split("-")[1]) - 1] + " " + selectedMonth.split("-")[0]}
+              <ChevronDown size={11} className={cn("transition-transform", dropdownOpen && "rotate-180")} />
+            </button>
 
-            {/* Week columns */}
-            {weeks.map((week, wi) => (
-              <div
-                key={wi}
-                className="flex flex-col"
-                style={{ gap: GAP_PX + "px" }}
-              >
-                {week.map((cell, di) => (
-                  <div
-                    key={di}
+            {dropdownOpen && (
+              <div className="absolute right-0 top-full mt-1.5 z-30 bg-card border border-border rounded shadow-lg py-1 min-w-[140px] animate-fade-up">
+                {/* "Current month" option at top */}
+                <button
+                  onClick={() => { setSelectedMonth(currentMonthKey); setDropdownOpen(false); }}
+                  className={cn(
+                    "w-full text-left px-3 py-1.5 text-xs font-mono transition-colors",
+                    selectedMonth === currentMonthKey
+                      ? "text-foreground bg-foreground/5"
+                      : "text-muted-foreground hover:text-foreground hover:bg-accent"
+                  )}
+                >
+                  {MONTHS_SHORT[today.getMonth()]} {today.getFullYear()}
+                  <span className="ml-1.5 opacity-50 text-[10px]">current</span>
+                </button>
+                <div className="border-t border-border/50 my-1" />
+                {pastMonths.map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => { setSelectedMonth(m); setDropdownOpen(false); }}
                     className={cn(
-                      "rounded-[2px] transition-all duration-100",
-                      !cell.isFuture && "cursor-default hover:opacity-80 hover:scale-110 hover:ring-1 hover:ring-foreground/30",
-                      cell.isFuture ? "opacity-0 pointer-events-none" : LEVEL_STYLE[cell.level]
+                      "w-full text-left px-3 py-1.5 text-xs font-mono transition-colors",
+                      selectedMonth === m
+                        ? "text-foreground bg-foreground/5"
+                        : "text-muted-foreground hover:text-foreground hover:bg-accent"
                     )}
-                    style={{ width: CELL_PX + "px", height: CELL_PX + "px" }}
-                    onMouseEnter={(e) => !cell.isFuture && setHovered({ cell, x: e.clientX, y: e.clientY })}
-                    onMouseMove={(e) => !cell.isFuture && setHovered((h) => h ? { ...h, x: e.clientX, y: e.clientY } : null)}
-                    onMouseLeave={() => setHovered(null)}
-                  />
+                  >
+                    {monthLabel(m)}
+                  </button>
                 ))}
               </div>
-            ))}
+            )}
           </div>
-        </div>
+        )}
       </div>
 
-      {/* ── Footer: legend + month count ────────────────────────── */}
-      <div className="flex items-center justify-between gap-4 flex-wrap">
-        <span className="text-xs font-mono text-muted-foreground">
-          <span className="text-foreground font-semibold tabular-nums">{thisMonthSessions}</span> sessions this month
-        </span>
-        <div className="flex items-center gap-1.5 text-[10px] font-mono text-muted-foreground">
-          <span>Less</span>
-          {([0, 1, 2, 3, 4] as Level[]).map((l) => (
-            <div
-              key={l}
-              className={cn("rounded-[2px]", LEVEL_STYLE[l])}
-              style={{ width: CELL_PX + "px", height: CELL_PX + "px" }}
-            />
+      {/* ── Calendar grid ────────────────────────────────────────── */}
+      <div>
+        {/* Day-of-week headers */}
+        <div className="grid grid-cols-7 mb-2">
+          {DAY_LABELS.map((d, i) => (
+            <div key={i} className="text-center text-[10px] font-mono text-muted-foreground">
+              {d}
+            </div>
           ))}
-          <span>More</span>
+        </div>
+
+        {/* Cells grid */}
+        <div
+          className="grid grid-cols-7 gap-1.5"
+        >
+          {calendarCells.map((cell, i) => {
+            if (!cell.day) {
+              return <div key={i} />;
+            }
+            return (
+              <div
+                key={i}
+                className={cn(
+                  "relative flex flex-col items-center justify-center rounded-md transition-all duration-100 group",
+                  !cell.isFuture
+                    ? LEVEL_STYLE[cell.level]
+                    : "bg-muted/20 border border-border/20 opacity-30",
+                )}
+                style={{ aspectRatio: "1", minHeight: "32px" }}
+                title={cell.isFuture ? "" : `${cell.dateKey}: ${cell.count} session${cell.count !== 1 ? "s" : ""}`}
+              >
+                <span
+                  className={cn(
+                    "text-[11px] font-mono tabular-nums leading-none",
+                    cell.count > 0 && !cell.isFuture ? "text-foreground font-semibold" : "text-muted-foreground"
+                  )}
+                >
+                  {cell.day}
+                </span>
+                {cell.count > 0 && !cell.isFuture && (
+                  <span className="text-[9px] font-mono text-emerald-600 dark:text-emerald-400 leading-none mt-0.5 tabular-nums">
+                    {cell.count}
+                  </span>
+                )}
+
+                {/* Hover tooltip */}
+                {!cell.isFuture && (
+                  <div className="absolute bottom-full mb-1.5 left-1/2 -translate-x-1/2 hidden group-hover:flex z-20 pointer-events-none">
+                    <div className="bg-card border border-border rounded px-2 py-1 text-[10px] font-mono shadow-md whitespace-nowrap">
+                      {cell.count === 0 ? "No sessions" : `${cell.count} session${cell.count !== 1 ? "s" : ""}`}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
 
-      {/* Tooltip */}
-      {hovered && <HeatTooltip cell={hovered.cell} x={hovered.x} y={hovered.y} />}
+      {/* ── Footer legend ────────────────────────────────────────── */}
+      <div className="flex items-center justify-end gap-1.5 text-[10px] font-mono text-muted-foreground">
+        <span>Less</span>
+        {([0, 1, 2, 3, 4] as Level[]).map((l) => (
+          <div key={l} className={cn("w-3 h-3 rounded-[2px]", LEVEL_STYLE[l])} />
+        ))}
+        <span>More</span>
+      </div>
     </div>
   );
 }
