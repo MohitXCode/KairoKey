@@ -182,7 +182,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   // ── Board appearance (white + black by default, overrides dark/light mode) ──
   const [boardBg, setBoardBg] = useState("#ffffff");
   const [boardText, setBoardText] = useState("#000000");
-  const [fontSize, setFontSize] = useState(14);
+  const [fontSize, setFontSize] = useState(21);
   const [boardHeight, setBoardHeight] = useState(320);
   const [fontFamily, setFontFamily] = useState<string>(DEFAULT_FONT_CSS);
   const [showBoardSettings, setShowBoardSettings] = useState(false);
@@ -800,7 +800,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
 
             {/* Reset to defaults */}
             <button
-              onClick={() => { setBoardBg("#ffffff"); setBoardText("#000000"); setFontSize(14); setBoardHeight(320); setFontFamily(DEFAULT_FONT_CSS); }}
+              onClick={() => { setBoardBg("#ffffff"); setBoardText("#000000"); setFontSize(21); setBoardHeight(320); setFontFamily(DEFAULT_FONT_CSS); }}
               className="ml-auto text-xs text-muted-foreground hover:text-foreground font-mono underline underline-offset-2 transition-colors"
               id="board-reset-defaults"
             >
