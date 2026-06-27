@@ -7,7 +7,7 @@ import { Menu, X, Keyboard, User, LayoutDashboard, Settings, LogOut } from "luci
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/utils";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-import { createClient } from "@/lib/supabase/client";
+
 
 const NAV_LINKS = [
   { href: "/test", label: "Practice" },
@@ -146,19 +146,12 @@ function UserMenu() {
   const [open, setOpen] = React.useState(false);
 
   React.useEffect(() => {
-    const supabase = createClient();
-
-    // Read session from localStorage immediately (no network round-trip)
-    supabase.auth.getSession().then(({ data }) => {
-      setEmail(data.session?.user?.email ?? null);
-    });
-
-    // Keep state in sync on login / logout / token refresh
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setEmail(session?.user?.email ?? null);
-    });
-
-    return () => subscription.unsubscribe();
+    // Session is in httpOnly cookies — JS cannot read them directly.
+    // /api/me reads the cookie server-side and returns the email.
+    fetch("/api/me")
+      .then((r) => r.json())
+      .then(({ email: e }: { email: string | null }) => setEmail(e))
+      .catch(() => setEmail(null));
   }, []);
 
   const initial = email ? email[0].toUpperCase() : null;
