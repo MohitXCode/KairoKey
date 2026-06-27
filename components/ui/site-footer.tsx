@@ -34,7 +34,7 @@ function GitHubIcon({ size = 14 }: { size?: number }) {
 const CREATOR_LINKS = [
   {
     id: "twitter-x",
-    label: "𝕏 Twitter",
+    label: "X Twitter",
     href: "https://x.com/mohitxcode",
     icon: <XIcon size={13} />,
     ariaLabel: "mohitxcode on X (Twitter)",
@@ -85,7 +85,7 @@ export function SiteFooter() {
           {/* Built-by credit */}
           <span className="text-xs text-muted-foreground font-sans">
             Built with{" "}
-            <span className="text-red-400" aria-hidden="true">♥</span>{" "}
+            <span className="text-red-400" aria-hidden="true">&#x2665;</span>{" "}
             by{" "}
             <a
               href="https://mohitxcode.space"
