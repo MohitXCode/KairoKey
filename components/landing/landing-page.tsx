@@ -143,9 +143,10 @@ export function LandingPage() {
 
   return (
     <div className="overflow-hidden">
-      {/* ─── HERO ─────────────────────────────── */}
+      {/* ─── HERO + VIDEO ──────────────────────── */}
       <section
-        className="relative min-h-[92vh] flex flex-col justify-center section-padding"
+        className="relative flex flex-col section-padding"
+        style={{ paddingTop: "clamp(5rem, 12vw, 9rem)" }}
         aria-label="Hero"
       >
         {/* Subtle grid texture */}
@@ -182,7 +183,7 @@ export function LandingPage() {
           </p>
 
           {/* CTAs */}
-          <div className="reveal flex flex-col sm:flex-row gap-3">
+          <div className="reveal flex flex-col sm:flex-row gap-3 mb-14">
             <Button size="lg" radius="default" asChild>
               <Link href="/test" id="hero-start-practicing">
                 Start Practicing
@@ -196,53 +197,14 @@ export function LandingPage() {
             </Button>
           </div>
 
-          {/* Inline stat strip */}
-          <div className="reveal mt-14 flex flex-wrap gap-8">
-            {[
-              { label: "WPM avg improvement", value: "+18%" },
-              { label: "Fingers tracked", value: "10" },
-              { label: "AI providers", value: "Groq + Mistral" },
-            ].map((stat) => (
-              <div key={stat.label}>
-                <div className="stat-chip">{stat.value}</div>
-                <div className="eyebrow mt-0.5">{stat.label}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ─── VIDEO SHOWCASE ───────────────────── */}
-      <section
-        className="section-padding border-t border-border"
-        aria-labelledby="video-showcase-heading"
-      >
-        <div className="container-main">
-          {/* Label */}
-          <div className="reveal flex flex-col items-center text-center mb-10 gap-3">
-            <span className="eyebrow">See it in action</span>
-            <h2
-              id="video-showcase-heading"
-              className="page-h1 max-w-xl"
-            >
-              Watch the
-              <br />
-              <em className="italic">diagnosis.</em>
-            </h2>
-            <p className="text-muted-foreground font-sans text-base max-w-lg leading-relaxed">
-              From keystroke telemetry to AI verdict — see exactly what
-              KairoKey does in a single session.
-            </p>
-          </div>
-
-          {/* Browser-chrome video frame */}
+          {/* ── Video frame — visible on first scroll ── */}
           <div className="reveal video-showcase-frame">
             {/* Ambient glow halo */}
             <div className="video-showcase-glow" aria-hidden />
 
-            {/* The chrome wrapper */}
+            {/* Browser chrome */}
             <div className="video-showcase-chrome">
-              {/* Browser top bar */}
+              {/* Top bar */}
               <div className="video-showcase-bar">
                 <span className="video-dot" style={{ background: "#FF5F57" }} />
                 <span className="video-dot" style={{ background: "#FEBC2E" }} />
@@ -275,14 +237,12 @@ export function LandingPage() {
                   title={isMuted ? "Unmute" : "Mute"}
                 >
                   {isMuted ? (
-                    /* Speaker off */
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                       <line x1="23" y1="9" x2="17" y2="15"/>
                       <line x1="17" y1="9" x2="23" y2="15"/>
                     </svg>
                   ) : (
-                    /* Speaker on */
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                       <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
                       <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
@@ -293,6 +253,20 @@ export function LandingPage() {
                 </button>
               </div>
             </div>
+          </div>
+
+          {/* Inline stat strip — below the video */}
+          <div className="reveal mt-12 flex flex-wrap gap-8">
+            {[
+              { label: "WPM avg improvement", value: "+18%" },
+              { label: "Fingers tracked", value: "10" },
+              { label: "AI providers", value: "Groq + Mistral" },
+            ].map((stat) => (
+              <div key={stat.label}>
+                <div className="stat-chip">{stat.value}</div>
+                <div className="eyebrow mt-0.5">{stat.label}</div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
