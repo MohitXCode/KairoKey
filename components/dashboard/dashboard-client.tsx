@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { ChevronDown, ChevronUp, ArrowUpDown } from "lucide-react";
 import { SessionCalendar, type DateRange } from "./session-calendar";
+import { StreakHeatmap } from "./streak-heatmap";
 import {
   LineChart,
   Line,
@@ -27,6 +28,8 @@ interface DashboardClientProps {
   profile: Profile | null;
   sessions: Omit<TypingSession, "keystroke_log" | "category_latency" | "finger_latency">[];
   userId: string;
+  /** ISO timestamps of all sessions in the past year — powers the streak heatmap */
+  activityDates: string[];
 }
 
 // ── Metric card ──────────────────────────────────────────────
@@ -72,7 +75,7 @@ function ChartTooltip({ active, payload, label }: {
   );
 }
 
-export function DashboardClient({ profile, sessions, userId }: DashboardClientProps) {
+export function DashboardClient({ profile, sessions, userId, activityDates }: DashboardClientProps) {
   const [activeMode, setActiveMode] = useState<string>("all");
   const [sessionFilter, setSessionFilter] = useState<"date-desc" | "date-asc" | "wpm-desc" | "wpm-asc">("date-desc");
   const [sessionsExpanded, setSessionsExpanded] = useState(false);
@@ -234,6 +237,9 @@ export function DashboardClient({ profile, sessions, userId }: DashboardClientPr
           subtext={`${stats.totalSessions} sessions`}
         />
       </div>
+
+      {/* Streak heatmap */}
+      <StreakHeatmap activityDates={activityDates} />
 
       {/* WPM chart */}
       <div className="border border-border rounded bg-card p-6">

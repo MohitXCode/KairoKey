@@ -16,8 +16,10 @@ export default async function DashboardPage() {
 
   if (!user) redirect("/login");
 
-  // Fetch profile + last 30 sessions server-side
-  const [profileResult, sessionsResult] = await Promise.all([
+  const oneYearAgo = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString();
+
+  // Fetch profile, last 30 sessions, and a year of activity timestamps
+  const [profileResult, sessionsResult, activityResult] = await Promise.all([
     supabase
       .from("profiles")
       .select("*")
@@ -29,7 +31,16 @@ export default async function DashboardPage() {
       .eq("user_id", user.id)
       .order("created_at", { ascending: false })
       .limit(30),
+    // Lightweight query — only timestamps, no heavy columns
+    supabase
+      .from("typing_sessions")
+      .select("created_at")
+      .eq("user_id", user.id)
+      .gte("created_at", oneYearAgo)
+      .order("created_at", { ascending: true }),
   ]);
+
+  const activityDates = (activityResult.data ?? []).map((r) => r.created_at);
 
   return (
     <>
@@ -39,6 +50,7 @@ export default async function DashboardPage() {
           profile={profileResult.data}
           sessions={sessionsResult.data ?? []}
           userId={user.id}
+          activityDates={activityDates}
         />
       </main>
       <SiteFooter />
