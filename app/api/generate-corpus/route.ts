@@ -122,32 +122,79 @@ export async function POST(request: NextRequest) {
   // Build AI prompt
   const systemPrompt = SYSTEM_PROMPTS[mode];
 
-  // Difficulty hint appended to every prompt
-  const difficultyHint =
-    difficulty === "beginner"
-      ? "DIFFICULTY: Easy. Use ONLY simple, common everyday words (think 3rd-grade vocabulary). Short, clear sentences under 10 words each. No abbreviations, no special symbols, no numbers, no brackets. The passage should feel effortless to type."
-      : difficulty === "advanced"
-      ? "DIFFICULTY: Hard. Use complex, technical vocabulary with long multi-clause sentences. Mix in plenty of special characters throughout: parentheses (), brackets [], braces {}, angle brackets <>, pipe |, underscore _, slash /, backslash \\, percent %, ampersand &, numbers 0-9 mixed into words and context. Make it genuinely challenging to type."
-      : "DIFFICULTY: Medium. Use moderate, everyday vocabulary with a mix of short and medium sentences. Include some punctuation: commas, dashes, colons, and parentheses. Vocabulary should be accessible but not trivial.";
+  // ── Code mode: dedicated difficulty prompts (language-aware, readable Python) ──
+  const CODE_DIFFICULTY: Record<string, string> = {
+    beginner:
+      `Generate a simple Python function for typing practice. ` +
+      `Use only basic Python: a short function definition, a for or while loop, ` +
+      `simple if/else, and basic variable assignments. ` +
+      `Examples: reverse a string, sum a list, find the max element, check if a number is even. ` +
+      `Use clear variable names. Properly indented with 4 spaces. Multiple lines. ` +
+      `It must be ${wt.min}-${wt.max} words total. Output raw Python only, no markdown fences, no comments.`,
 
+    intermediate:
+      `Generate a Python code snippet for typing practice. ` +
+      `Use intermediate patterns: a class with __init__ and at least one method, ` +
+      `list or dict comprehensions, try/except error handling, or a decorator. ` +
+      `Real-world purpose (e.g. a stack, a simple cache, a file parser). ` +
+      `Properly indented, multiple lines, clearly readable. ` +
+      `It must be ${wt.min}-${wt.max} words total. Output raw Python only, no markdown fences, no comments.`,
+
+    advanced:
+      `Generate a complex Python code snippet for typing practice. ` +
+      `Use advanced patterns such as: type hints with generics (List[T], Dict[K,V]), ` +
+      `a dataclass, a generator function with yield, a context manager with __enter__/__exit__, ` +
+      `or async def with await. Code must be real, meaningful, and properly formatted ` +
+      `across multiple indented lines — NOT minified or obfuscated. ` +
+      `It must be ${wt.min}-${wt.max} words total. Output raw Python only, no markdown fences, no comments.`,
+  };
+
+  // ── Text modes: difficulty = vocabulary + sentence complexity only ──
+  const TEXT_DIFFICULTY: Record<string, string> = {
+    beginner:
+      "Use only simple, common everyday words (think primary school level). " +
+      "Short sentences under 10 words each. No jargon, no abbreviations.",
+    intermediate:
+      "Use moderate vocabulary with a natural mix of short and medium sentences. " +
+      "Some commas and dashes are fine. Aim for clear, engaging prose.",
+    advanced:
+      "Use sophisticated, domain-specific vocabulary and long, multi-clause sentences. " +
+      "Think: academic paper or high-quality long-form journalism. " +
+      "Complex but grammatically correct — no random symbols or noise.",
+  };
+
+  const textHint = TEXT_DIFFICULTY[difficulty ?? "intermediate"];
   let userMessage = `Generate a ${mode} typing practice passage.`;
 
   if (mode === "code") {
-    const langLabel = LANGUAGE_EXAMPLES[language ?? "javascript"] ?? language;
-    userMessage = `Generate a ${langLabel} code snippet for typing practice. ${difficultyHint.replace("DIFFICULTY: Easy.", "Keep functions simple and short.").replace("DIFFICULTY: Hard.", "Use complex patterns: generics, nested closures, operator overloads, regex, bitwise ops, dense syntax.").replace("DIFFICULTY: Medium.", "Use common patterns with moderate complexity.")} It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. Output raw code only, no markdown fences.`;
+    const codePrompt = CODE_DIFFICULTY[difficulty ?? "intermediate"];
+    userMessage = codePrompt;
   } else if (mode === "academic") {
-    userMessage = `Generate an academic paragraph for typing practice. ${difficultyHint} It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. Output the paragraph only, no title.`;
+    userMessage =
+      `Generate an academic paragraph for typing practice. ${textHint} ` +
+      `It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. ` +
+      `Output the paragraph only, no title.`;
   } else if (mode === "casual") {
-    userMessage = `Generate a casual, readable paragraph for typing practice. ${difficultyHint} It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. Output the paragraph only, no title.`;
+    userMessage =
+      `Generate a casual, readable paragraph for typing practice. ${textHint} ` +
+      `It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. ` +
+      `Output the paragraph only, no title.`;
   } else if (mode === "syntax") {
-    userMessage = `Generate a syntax-heavy text for typing practice. ${difficultyHint} It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. Output raw text only.`;
+    userMessage =
+      `Generate a syntax-practice passage for typing. Include punctuation: commas, ` +
+      `semicolons, colons, parentheses, brackets, and dashes naturally within readable sentences. ` +
+      `${textHint} ` +
+      `It must be EXACTLY ${wt.min}-${wt.max} words. Output raw text only.`;
   } else if (mode === "custom" && customText) {
     const safe = sanitizeForPrompt(customText);
-    userMessage = `Generate a typing practice passage on topic: "${safe}". ${difficultyHint} It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. Output the passage only.`;
+    userMessage =
+      `Generate a typing practice passage on topic: "${safe}". ${textHint} ` +
+      `It must be EXACTLY ${wt.min}-${wt.max} words. Stop immediately when you reach ${wt.max} words. ` +
+      `Output the passage only.`;
   }
 
-  // Call AI — streaming chunks get a tighter token budget to prevent overrun
-  const maxTokens = isStreamingChunk ? Math.round(wt.max * 1.8) : 500;
+  // Call AI — give code snippets more tokens since they have indentation/newlines
+  const maxTokens = mode === "code" ? 600 : isStreamingChunk ? Math.round(wt.max * 1.8) : 500;
   const aiResult = await aiChat(
     [
       { role: "system", content: systemPrompt },
