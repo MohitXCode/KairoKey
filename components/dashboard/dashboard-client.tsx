@@ -290,64 +290,51 @@ export function DashboardClient({ profile, sessions, userId, activityDates }: Da
             <span className="text-right">Date</span>
           </div>
 
-          {/* Rows */}
-          {filteredSessions.length === 0 ? (
-            <div className="py-8 text-center text-sm text-muted-foreground font-mono">
-              No sessions in this range.
-            </div>
-          ) : (
-            [...filteredSessions]
-              .sort((a, b) => {
-                if (sessionFilter === "date-desc") return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-                if (sessionFilter === "date-asc")  return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
-                if (sessionFilter === "wpm-desc")  return b.wpm - a.wpm;
-                return a.wpm - b.wpm;
-              })
-              .slice(0, sessionsExpanded ? filteredSessions.length : SESSIONS_PREVIEW)
-              .map((session) => (
-                <div
-                  key={session.id}
-                  className="grid grid-cols-[1fr_64px_64px_64px_80px] text-sm px-4 py-2.5 border-b border-border/40 last:border-0 hover:bg-accent/30 transition-colors"
-                >
-                  <div className="flex items-center gap-1.5">
-                    <Badge variant="outline" className="text-[10px] capitalize">
-                      {session.mode}
-                    </Badge>
+          {/* Rows — scrollable */}
+          <div className="overflow-y-auto max-h-[320px] scrollbar-thin">
+            {filteredSessions.length === 0 ? (
+              <div className="py-8 text-center text-sm text-muted-foreground font-mono">
+                No sessions in this range.
+              </div>
+            ) : (
+              [...filteredSessions]
+                .sort((a, b) => {
+                  if (sessionFilter === "date-desc") return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+                  if (sessionFilter === "date-asc")  return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+                  if (sessionFilter === "wpm-desc")  return b.wpm - a.wpm;
+                  return a.wpm - b.wpm;
+                })
+                .map((session) => (
+                  <div
+                    key={session.id}
+                    className="grid grid-cols-[1fr_64px_64px_64px_80px] text-sm px-4 py-2.5 border-b border-border/40 last:border-0 hover:bg-accent/30 transition-colors"
+                  >
+                    <div className="flex items-center gap-1.5">
+                      <Badge variant="outline" className="text-[10px] capitalize">
+                        {session.mode}
+                      </Badge>
+                    </div>
+                    <div className="font-mono text-right tabular-nums text-sm">
+                      {Math.round(session.wpm)}
+                    </div>
+                    <div className={cn(
+                      "font-mono text-right tabular-nums text-sm",
+                      session.accuracy >= 97 ? "text-[--success-state]"
+                      : session.accuracy >= 92 ? "text-[--warning-text]"
+                      : "text-destructive"
+                    )}>
+                      {Math.round(session.accuracy)}%
+                    </div>
+                    <div className="font-mono text-right tabular-nums text-muted-foreground text-sm">
+                      {Math.round(session.duration_ms / 1000)}s
+                    </div>
+                    <div className="text-right text-muted-foreground text-xs">
+                      {new Date(session.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    </div>
                   </div>
-                  <div className="font-mono text-right tabular-nums text-sm">
-                    {Math.round(session.wpm)}
-                  </div>
-                  <div className={cn(
-                    "font-mono text-right tabular-nums text-sm",
-                    session.accuracy >= 97 ? "text-[--success-state]"
-                    : session.accuracy >= 92 ? "text-[--warning-text]"
-                    : "text-destructive"
-                  )}>
-                    {Math.round(session.accuracy)}%
-                  </div>
-                  <div className="font-mono text-right tabular-nums text-muted-foreground text-sm">
-                    {Math.round(session.duration_ms / 1000)}s
-                  </div>
-                  <div className="text-right text-muted-foreground text-xs">
-                    {new Date(session.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-                  </div>
-                </div>
-              ))
-          )}
-
-          {/* Show more / less */}
-          {filteredSessions.length > SESSIONS_PREVIEW && (
-            <button
-              onClick={() => setSessionsExpanded((e) => !e)}
-              className="flex items-center justify-center gap-1.5 text-xs font-mono text-muted-foreground hover:text-foreground transition-colors py-2.5 border-t border-border/50 hover:bg-accent/20"
-            >
-              {sessionsExpanded ? (
-                <><ChevronUp size={12} /> Show less</>
-              ) : (
-                <><ChevronDown size={12} /> View all {filteredSessions.length} sessions</>
-              )}
-            </button>
-          )}
+                ))
+            )}
+          </div>
         </div>
       </div>
 
