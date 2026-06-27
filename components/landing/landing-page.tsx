@@ -175,30 +175,8 @@ export function LandingPage() {
             <em className="italic">diagnosed.</em>
           </h1>
 
-          {/* Sub-headline */}
-          <p className="reveal text-xl text-muted-foreground max-w-2xl leading-relaxed mb-10 font-sans">
-            KairoKey maps your fingers, times your hesitations, and gives you a
-            specific AI verdict — not a generic score. The developer tool for
-            typists who care about precision.
-          </p>
-
-          {/* CTAs */}
-          <div className="reveal flex flex-col sm:flex-row gap-3 mb-14">
-            <Button size="lg" radius="default" asChild>
-              <Link href="/test" id="hero-start-practicing">
-                Start Practicing
-                <ArrowRight size={15} aria-hidden />
-              </Link>
-            </Button>
-            <Button variant="outline" size="lg" radius="default" asChild>
-              <Link href="/dashboard" id="hero-view-dashboard">
-                View Dashboard
-              </Link>
-            </Button>
-          </div>
-
-          {/* ── Video frame — visible on first scroll ── */}
-          <div className="reveal video-showcase-frame">
+          {/* ── Video frame — right after the H1 ── */}
+          <div className="reveal video-showcase-frame mb-10">
             {/* Ambient glow halo */}
             <div className="video-showcase-glow" aria-hidden />
 
@@ -255,8 +233,30 @@ export function LandingPage() {
             </div>
           </div>
 
-          {/* Inline stat strip — below the video */}
-          <div className="reveal mt-12 flex flex-wrap gap-8">
+          {/* Sub-headline */}
+          <p className="reveal text-xl text-muted-foreground max-w-2xl leading-relaxed mb-10 font-sans">
+            KairoKey maps your fingers, times your hesitations, and gives you a
+            specific AI verdict — not a generic score. The developer tool for
+            typists who care about precision.
+          </p>
+
+          {/* CTAs */}
+          <div className="reveal flex flex-col sm:flex-row gap-3 mb-14">
+            <Button size="lg" radius="default" asChild>
+              <Link href="/test" id="hero-start-practicing">
+                Start Practicing
+                <ArrowRight size={15} aria-hidden />
+              </Link>
+            </Button>
+            <Button variant="outline" size="lg" radius="default" asChild>
+              <Link href="/dashboard" id="hero-view-dashboard">
+                View Dashboard
+              </Link>
+            </Button>
+          </div>
+
+          {/* Inline stat strip — below the CTAs */}
+          <div className="reveal flex flex-wrap gap-8">
             {[
               { label: "WPM avg improvement", value: "+18%" },
               { label: "Fingers tracked", value: "10" },
