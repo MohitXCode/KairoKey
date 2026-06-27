@@ -798,23 +798,6 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
               <FontPicker value={fontFamily} onChange={setFontFamily} />
             </div>
 
-            {/* Board height */}
-            <label className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
-              <span>Height</span>
-              <input
-                type="range"
-                min={200}
-                max={700}
-                step={20}
-                value={boardHeight}
-                onChange={(e) => setBoardHeight(Number(e.target.value))}
-                className="w-24 accent-foreground"
-                aria-label="Board height"
-                id="board-height"
-              />
-              <span className="tabular-nums w-10 text-foreground">{boardHeight}px</span>
-            </label>
-
             {/* Reset to defaults */}
             <button
               onClick={() => { setBoardBg("#ffffff"); setBoardText("#000000"); setFontSize(14); setBoardHeight(320); setFontFamily(DEFAULT_FONT_CSS); }}
