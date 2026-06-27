@@ -37,19 +37,19 @@ const DIFFICULTY_PRESETS = [
   {
     value: "beginner" as const,
     label: "Easy",
-    description: "Simple everyday words",
+    description: "Simple functions, minimal special chars",
     color: "text-emerald-500",
   },
   {
     value: "intermediate" as const,
     label: "Medium",
-    description: "Moderate vocabulary",
+    description: "Classes, decorators, type hints",
     color: "text-amber-500",
   },
   {
     value: "advanced" as const,
     label: "Hard",
-    description: "Complex & special chars",
+    description: "Dense syntax: **kwargs, f-strings, regex, nested comprehensions",
     color: "text-rose-500",
   },
 ] as const;

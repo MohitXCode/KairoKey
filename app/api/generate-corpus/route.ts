@@ -122,30 +122,37 @@ export async function POST(request: NextRequest) {
   // Build AI prompt
   const systemPrompt = SYSTEM_PROMPTS[mode];
 
-  // ── Code mode: dedicated difficulty prompts (language-aware, readable Python) ──
+  // ── Code mode: dedicated difficulty prompts (Python, readable, calibrated) ──
   const CODE_DIFFICULTY: Record<string, string> = {
     beginner:
       `Generate a simple Python function for typing practice. ` +
-      `Use only basic Python: a short function definition, a for or while loop, ` +
-      `simple if/else, and basic variable assignments. ` +
-      `Examples: reverse a string, sum a list, find the max element, check if a number is even. ` +
-      `Use clear variable names. Properly indented with 4 spaces. Multiple lines. ` +
+      `Keep it to 3-6 lines maximum. Use only: def, a variable or two, ` +
+      `a basic arithmetic expression or string operation, and return. ` +
+      `No imports, no classes, no special syntax. ` +
+      `Examples: add two numbers, greet a name, check if even, count vowels. ` +
+      `Very few special characters. Clear variable names like 'name', 'count', 'total'. ` +
       `It must be ${wt.min}-${wt.max} words total. Output raw Python only, no markdown fences, no comments.`,
 
     intermediate:
-      `Generate a Python code snippet for typing practice. ` +
-      `Use intermediate patterns: a class with __init__ and at least one method, ` +
-      `list or dict comprehensions, try/except error handling, or a decorator. ` +
-      `Real-world purpose (e.g. a stack, a simple cache, a file parser). ` +
-      `Properly indented, multiple lines, clearly readable. ` +
+      `Generate a Python code snippet for typing practice at medium difficulty. ` +
+      `Use patterns like: a class with __init__ and methods, list/dict comprehensions, ` +
+      `try/except error handling, a decorator, type hints with List or Dict, ` +
+      `or a dataclass with @dataclass. Real-world purpose. ` +
+      `Properly indented, multiple lines. Moderate density of special characters ` +
+      `(colons, brackets, parentheses, quotes, arrows ->). ` +
       `It must be ${wt.min}-${wt.max} words total. Output raw Python only, no markdown fences, no comments.`,
 
     advanced:
-      `Generate a complex Python code snippet for typing practice. ` +
-      `Use advanced patterns such as: type hints with generics (List[T], Dict[K,V]), ` +
-      `a dataclass, a generator function with yield, a context manager with __enter__/__exit__, ` +
-      `or async def with await. Code must be real, meaningful, and properly formatted ` +
-      `across multiple indented lines — NOT minified or obfuscated. ` +
+      `Generate a genuinely hard Python code snippet for typing practice. ` +
+      `It must be DENSE with special characters that are hard to type rapidly: ` +
+      `**kwargs and *args, f-strings with expressions like f"{obj.attr!r:.2f}", ` +
+      `deeply nested comprehensions like [x for x in (y for y in z) if x > 0], ` +
+      `complex type annotations like Dict[str, Callable[[int], Optional[T]]], ` +
+      `operator overloading __add__ __repr__ __enter__ __exit__, ` +
+      `walrus operator :=, regex patterns like re.compile(r"(?P<name>[\\w]+)"), ` +
+      `chained comparisons, lambda with complex expressions. ` +
+      `Every line should have multiple [], {}, (), ->, :, " or ' characters. ` +
+      `Still real, readable code — NOT obfuscated or minified. Properly indented. ` +
       `It must be ${wt.min}-${wt.max} words total. Output raw Python only, no markdown fences, no comments.`,
   };
 
