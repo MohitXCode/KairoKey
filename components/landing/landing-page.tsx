@@ -56,26 +56,6 @@ const MODES = [
     badgeVariant: "indigo" as const,
   },
   {
-    id: "interview",
-    icon: <Timer size={20} />,
-    label: "Interview Simulation",
-    description:
-      "A countdown clock, a coding prompt, keystroke telemetry. Shareable result card for X or LinkedIn.",
-    href: "/test?mode=interview",
-    badge: "New",
-    badgeVariant: "teal" as const,
-  },
-  {
-    id: "compose",
-    icon: <Code2 size={20} />,
-    label: "Compose Under Load",
-    description:
-      "Open-ended prompt. Write your original solution from scratch under keystroke telemetry.",
-    href: "/test?mode=compose",
-    badge: "Advanced",
-    badgeVariant: "green" as const,
-  },
-  {
     id: "coach",
     icon: <Brain size={20} />,
     label: "AI Coach Verdict",
@@ -320,7 +300,7 @@ export function LandingPage() {
               id="modes-heading"
               className="page-h1 reveal max-w-2xl"
             >
-              Six ways to get
+              Three ways to get
               <br />
               faster.
             </h2>
