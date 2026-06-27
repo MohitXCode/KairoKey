@@ -486,6 +486,12 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     timeLeft !== null && timeLeft <= 30 ? "text-[--warning-text]" :
     "text-foreground";
 
+  // ── Key hint (Space / Enter) when cursor is on whitespace ──
+  const currentChar = passage[position] ?? "";
+  const needsSpace  = status === "active" && currentChar === " ";
+  const needsEnter  = status === "active" && currentChar === "\n";
+  const showKeyHint = needsSpace || needsEnter;
+
   if (status === "completed" && result && (!useStreamingMode || timeLeft === 0)) {
     return (
       <div className="container-main py-12">
@@ -845,6 +851,35 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
       <p id="typing-instructions" className="sr-only">
         Start typing the passage above. The text will highlight as you type. Press Backspace to correct errors.
       </p>
+
+      {/* ── Space / Enter key hint ─────────────────────────────── */}
+      <div
+        className={cn(
+          "flex items-center justify-center gap-2 py-1.5 rounded transition-all duration-200 overflow-hidden",
+          showKeyHint ? "opacity-100 max-h-10" : "opacity-0 max-h-0 py-0"
+        )}
+        aria-live="polite"
+        aria-atomic
+      >
+        <kbd
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-card shadow-sm font-mono text-xs text-foreground animate-fade-up"
+        >
+          {needsEnter ? (
+            <>
+              <span className="text-base leading-none">&crarr;</span>
+              Enter
+            </>
+          ) : (
+            <>
+              <span className="text-base leading-none">&blank;</span>
+              Space
+            </>
+          )}
+        </kbd>
+        <span className="text-xs text-muted-foreground font-mono">
+          press to continue
+        </span>
+      </div>
 
       {loadState === "ready" && status === "idle" && (
         <p className="text-xs text-muted-foreground text-center font-mono">

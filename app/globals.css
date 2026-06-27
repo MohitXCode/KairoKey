@@ -569,15 +569,16 @@ body {
   caret-color: var(--ring);
 }
 
-/* Correctly typed characters */
+/* Correctly typed characters — always green */
 .char-correct {
-  color: currentColor;
+  color: #16a34a; /* green-600 — visible on white and dark boards */
 }
 
-/* Incorrectly typed characters */
+/* Incorrectly typed characters — always red */
 .char-error {
-  color: var(--destructive);
-  background-color: oklch(0.577 0.245 27.325 / 0.15);
+  color: #dc2626; /* red-600 */
+  background-color: rgba(220, 38, 38, 0.12);
+  border-radius: 2px;
 }
 
 /* Not yet typed characters */
