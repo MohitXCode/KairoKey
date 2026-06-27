@@ -12,6 +12,8 @@ export interface TypingSessionState {
   wpm: number;
   accuracy: number;
   result: SessionResult | null;
+  /** True when the last keystroke at the current cursor position was wrong */
+  cursorError: boolean;
 }
 
 interface UseTypingSessionOptions {
@@ -38,6 +40,7 @@ export function useTypingSession({
     wpm: 0,
     accuracy: 100,
     result: null,
+    cursorError: false,
   });
 
   // Real-time WPM/accuracy updates while typing
@@ -128,6 +131,7 @@ export function useTypingSession({
         setState((prev) => ({
           ...prev,
           position: engine.currentPosition,
+          cursorError: false,
         }));
         return;
       }
@@ -135,7 +139,7 @@ export function useTypingSession({
       // Only process printable single characters
       if (key.length !== 1) return;
 
-      engine.processKey(key);
+      const wasCorrect = engine.processKey(key);
 
       if (engine.isFinished) {
         stopStatsInterval();
@@ -148,12 +152,14 @@ export function useTypingSession({
           wpm: Math.round(result.wpm),
           accuracy: Math.round(result.accuracy),
           result,
+          cursorError: false,
         }));
         onComplete?.(result);
       } else {
         setState((prev) => ({
           ...prev,
           position: engine.currentPosition,
+          cursorError: !wasCorrect,
         }));
       }
     },
@@ -188,6 +194,7 @@ export function useTypingSession({
       wpm: 0,
       accuracy: 100,
       result: null,
+      cursorError: false,
     });
   }, [passage, stopStatsInterval]);
 

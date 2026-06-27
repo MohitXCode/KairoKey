@@ -267,7 +267,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   }, [loadInitial]);
 
   // ── Typing session hook ──────────────────────────────────────
-  const { status, position, wpm, accuracy, result, handleKeyPress, forceComplete, reset } =
+  const { status, position, wpm, accuracy, result, handleKeyPress, forceComplete, reset, cursorError } =
     useTypingSession({
       passage,
       mode: typingMode,
@@ -414,10 +414,10 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     return passage.split("").map((char, i) => {
       let state: "correct" | "error" | "cursor" | "pending" = "pending";
       if (i < position) {
-        const log = result?.keystrokeLog[i];
-        state = log?.correct === false ? "error" : "correct";
+        state = "correct";
       } else if (i === position) {
-        state = "cursor";
+        // Show red on cursor when the last keystroke here was wrong
+        state = cursorError ? "error" : "cursor";
       }
       const isNewline = char === "\n";
       return (
@@ -437,7 +437,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         </span>
       );
     });
-  }, [passage, position, result]);
+  }, [passage, position, cursorError]);
 
   // ── Progress through current streaming chunk ─────────────────
   const chunkProgress = useStreamingMode && passage.length > 0
