@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Keyboard, ExternalLink, Share2 } from "lucide-react";
+import { Keyboard } from "lucide-react";
 
 const FOOTER_LINKS = {
   Product: [
@@ -71,30 +71,10 @@ export function Footer() {
         </div>
 
         {/* Lower: copyright */}
-        <div className="border-t border-border py-6 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="border-t border-border py-6">
           <p className="text-xs text-muted-foreground">
             &copy; {new Date().getFullYear()} KairoKey. Type with intent.
           </p>
-          <div className="flex items-center gap-3">
-            <a
-              href="https://twitter.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="KairoKey on X (Twitter)"
-              className="text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <Share2 size={14} aria-hidden />
-            </a>
-            <a
-              href="https://github.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="KairoKey on GitHub"
-              className="text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <ExternalLink size={14} aria-hidden />
-            </a>
-          </div>
         </div>
       </div>
     </footer>
