@@ -1174,7 +1174,8 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
 
         {loadState === "ready" && passage && (
           <div
-            className="whitespace-pre-wrap leading-[1.75] tracking-wide break-words max-w-full"
+            className="leading-[1.75] tracking-wide break-words max-w-full"
+            style={{ textAlign: "justify", textAlignLast: "left", wordSpacing: "normal", hyphens: "auto", whiteSpace: "normal" }}
             aria-live="off"
           >
             {renderedChars}
