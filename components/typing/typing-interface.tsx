@@ -794,25 +794,23 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
               />
             </div>
 
-            {/* Font family */}
-            <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono flex-wrap">
+            {/* Font family — dropdown */}
+            <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
               <span>Font</span>
-              {FONT_OPTIONS.map((f) => (
-                <button
-                  key={f.value}
-                  onClick={() => setFontFamily(f.value)}
-                  title={f.label}
-                  style={{ fontFamily: f.value }}
-                  className={cn(
-                    "px-2 py-0.5 rounded border text-xs transition-colors",
-                    fontFamily === f.value
-                      ? "border-foreground bg-foreground text-background"
-                      : "border-border text-foreground hover:border-foreground/40"
-                  )}
-                >
-                  {f.label}
-                </button>
-              ))}
+              <select
+                value={fontFamily}
+                onChange={(e) => setFontFamily(e.target.value as FontValue)}
+                style={{ fontFamily }}
+                className="px-2 py-1 rounded border border-border bg-card text-foreground text-xs font-mono focus:outline-none focus:ring-1 focus:ring-ring cursor-pointer"
+                aria-label="Board font family"
+                id="board-font-family"
+              >
+                {FONT_OPTIONS.map((f) => (
+                  <option key={f.value} value={f.value} style={{ fontFamily: f.value }}>
+                    {f.label}
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Board height */}
