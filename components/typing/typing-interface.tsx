@@ -342,6 +342,17 @@ async function fetchChunk(
   return { text: data.text, offline: data.source === "fallback" };
 }
 
+// ── Passage text sanitizer ───────────────────────────────────
+// Removes newlines, tabs, leading per-line spaces, and collapses runs
+// of whitespace into a single space so the board renders cleanly.
+function cleanPassageText(raw: string): string {
+  return raw
+    .replace(/\r?\n/g, " ")   // newlines → space
+    .replace(/\t/g, " ")      // tabs → space
+    .replace(/ {2,}/g, " ")   // multiple spaces → single
+    .trim();
+}
+
 // ── Main component ─────────────────────────────────────────────
 export function TypingInterface({ mode, topic, language }: TypingInterfaceProps) {
   // ── Streaming passage (grows as chunks arrive) ───────────────
@@ -432,8 +443,9 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     setIsFetchingChunk(true);
     try {
       const { text, offline } = await fetchChunk(typingMode, activeTopic || undefined, language, timeLimit, isFirst, difficulty);
+      const clean = cleanPassageText(text);
       // Join chunks with a single space — continuous flow, no Enter key needed between chunks
-      setPassage((prev) => (prev ? prev.trimEnd() + " " + text.trim() : text));
+      setPassage((prev) => (prev ? prev.trimEnd() + " " + clean : clean));
       if (offline) setIsOffline(true);
       chunkCountRef.current++;
     } catch {
