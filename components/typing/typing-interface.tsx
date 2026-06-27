@@ -593,40 +593,13 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
                 >
                   {preset.label}
                 </button>
-              );
-            })}
-
-            {showCustomInput && (
-              <div className="flex items-center gap-1.5 animate-fade-up">
-                <input
-                  type="number" min={1} max={60}
-                  value={customMinutes}
-                  onChange={(e) => setCustomMinutes(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") handleCustomConfirm(); }}
-                  className="w-16 px-2 py-1.5 rounded border border-border bg-background text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                  placeholder="min"
-                  autoFocus
-                />
-                <span className="text-xs text-muted-foreground font-mono">min</span>
-                <button
-                  onClick={handleCustomConfirm}
-                  className="px-2.5 py-1.5 rounded border border-border text-xs font-mono hover:bg-accent transition-colors"
-                >
-                  Set
-                </button>
-              </div>
-            )}
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground font-mono">
+              {DIFFICULTY_PRESETS.find(d => d.value === difficulty)?.description}
+            </p>
           </div>
 
-          {timeLimit !== null && (
-            <p className="text-xs text-muted-foreground font-mono">
-              <Clock size={11} className="inline mr-1 opacity-60" />
-              Timer starts on your first keystroke · Session ends when time runs out
-              {useStreamingMode && (
-                <span className="ml-2 opacity-80">· Content streams as you type</span>
-              )}
-            </p>
-          )}
         </div>
       )}
 
