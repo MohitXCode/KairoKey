@@ -70,10 +70,10 @@ const PREFETCH_AT_FRACTION = 0.8; // = "line 8 of 10"
 // ── Voice narration — position-driven, chunk-based ───────────
 
 /** Words spoken per TTS burst */
-const NARR_CHUNK = 4;
+const NARR_CHUNK = 3;
 
 /** How many chars behind the narration head the cursor can be before we stop */
-const NARR_MAX_BEHIND = 30;
+const NARR_MAX_BEHIND = 15;
 
 /**
  * Build word chunks from a passage, each with the char position of its last character.
@@ -237,7 +237,7 @@ function useVoiceNarration(
       speakChunk(idx);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [position, enabled, text, status, supported, speakChunk]);
+  }, [position, speaking, enabled, text, status, supported, speakChunk]);
 
   // Stop when narration toggled off
   useEffect(() => {
