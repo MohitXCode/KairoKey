@@ -54,6 +54,17 @@ const DIFFICULTY_PRESETS = [
   },
 ] as const;
 
+// Font options for the board
+const FONT_OPTIONS = [
+  { label: "JetBrains Mono", value: "'JetBrains Mono', monospace" },
+  { label: "Fira Code",      value: "'Fira Code', monospace" },
+  { label: "Source Code Pro",value: "'Source Code Pro', monospace" },
+  { label: "Roboto Mono",    value: "'Roboto Mono', monospace" },
+  { label: "Inter",          value: "'Inter', sans-serif" },
+] as const;
+
+type FontValue = typeof FONT_OPTIONS[number]["value"];
+
 // Streaming mode kicks in for sessions > 60 seconds
 const STREAMING_THRESHOLD_SECONDS = 60;
 
@@ -180,6 +191,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const [boardText, setBoardText] = useState("#000000");
   const [fontSize, setFontSize] = useState(14);
   const [boardHeight, setBoardHeight] = useState(320);
+  const [fontFamily, setFontFamily] = useState<FontValue>("'JetBrains Mono', monospace");
   const [showBoardSettings, setShowBoardSettings] = useState(false);
 
   // ── Difficulty ──────────────────────────────────────────────────
@@ -191,10 +203,11 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     if (saved) {
       try {
         const p = JSON.parse(saved);
-        if (p.boardBg) setBoardBg(p.boardBg);
-        if (p.boardText) setBoardText(p.boardText);
-        if (p.fontSize) setFontSize(p.fontSize);
+        if (p.boardBg)     setBoardBg(p.boardBg);
+        if (p.boardText)   setBoardText(p.boardText);
+        if (p.fontSize)    setFontSize(p.fontSize);
         if (p.boardHeight) setBoardHeight(p.boardHeight);
+        if (p.fontFamily)  setFontFamily(p.fontFamily);
       } catch { /* ignore */ }
     }
     const savedDifficulty = localStorage.getItem("kk-difficulty");
@@ -202,9 +215,9 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   }, []);
 
   useEffect(() => {
-    localStorage.setItem("kk-board-prefs", JSON.stringify({ boardBg, boardText, fontSize, boardHeight }));
+    localStorage.setItem("kk-board-prefs", JSON.stringify({ boardBg, boardText, fontSize, boardHeight, fontFamily }));
     localStorage.setItem("kk-difficulty", difficulty);
-  }, [boardBg, boardText, fontSize, boardHeight, difficulty]);
+  }, [boardBg, boardText, fontSize, boardHeight, fontFamily, difficulty]);
 
   // ── Time state ───────────────────────────────────────────────
   const [timeLimit, setTimeLimit] = useState<number | null>(null);
@@ -754,22 +767,53 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
               </div>
             </label>
 
-            {/* Font size */}
-            <label className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
+            {/* Font size — ± buttons + slider */}
+            <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
               <span>Size</span>
+              <button
+                onClick={() => setFontSize(s => Math.max(11, s - 1))}
+                className="w-5 h-5 rounded border border-border flex items-center justify-center hover:bg-accent transition-colors text-foreground"
+                aria-label="Decrease font size"
+              >−</button>
+              <span className="tabular-nums w-8 text-center text-foreground">{fontSize}px</span>
+              <button
+                onClick={() => setFontSize(s => Math.min(30, s + 1))}
+                className="w-5 h-5 rounded border border-border flex items-center justify-center hover:bg-accent transition-colors text-foreground"
+                aria-label="Increase font size"
+              >+</button>
               <input
                 type="range"
                 min={11}
-                max={24}
+                max={30}
                 step={1}
                 value={fontSize}
                 onChange={(e) => setFontSize(Number(e.target.value))}
-                className="w-24 accent-foreground"
-                aria-label="Font size"
+                className="w-20 accent-foreground"
+                aria-label="Font size slider"
                 id="board-font-size"
               />
-              <span className="tabular-nums w-6 text-foreground">{fontSize}px</span>
-            </label>
+            </div>
+
+            {/* Font family */}
+            <div className="flex items-center gap-2 text-xs text-muted-foreground font-mono flex-wrap">
+              <span>Font</span>
+              {FONT_OPTIONS.map((f) => (
+                <button
+                  key={f.value}
+                  onClick={() => setFontFamily(f.value)}
+                  title={f.label}
+                  style={{ fontFamily: f.value }}
+                  className={cn(
+                    "px-2 py-0.5 rounded border text-xs transition-colors",
+                    fontFamily === f.value
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border text-foreground hover:border-foreground/40"
+                  )}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
 
             {/* Board height */}
             <label className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
@@ -790,7 +834,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
 
             {/* Reset to defaults */}
             <button
-              onClick={() => { setBoardBg("#ffffff"); setBoardText("#000000"); setFontSize(14); setBoardHeight(320); }}
+              onClick={() => { setBoardBg("#ffffff"); setBoardText("#000000"); setFontSize(14); setBoardHeight(320); setFontFamily("'JetBrains Mono', monospace"); }}
               className="ml-auto text-xs text-muted-foreground hover:text-foreground font-mono underline underline-offset-2 transition-colors"
               id="board-reset-defaults"
             >
@@ -818,6 +862,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
           backgroundColor: boardBg,
           color: boardText,
           fontSize: `${fontSize}px`,
+          fontFamily: fontFamily,
           minHeight: `${boardHeight}px`,
         }}
         onFocus={() => inputRef.current?.focus()}
