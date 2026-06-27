@@ -571,7 +571,7 @@ body {
 
 /* Correctly typed characters */
 .char-correct {
-  color: var(--code-text);
+  color: currentColor;
 }
 
 /* Incorrectly typed characters */
@@ -582,7 +582,7 @@ body {
 
 /* Not yet typed characters */
 .char-pending {
-  color: oklch(0.45 0 0);
+  opacity: 0.35;
 }
 
 /* Active cursor */

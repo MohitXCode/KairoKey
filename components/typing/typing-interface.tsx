@@ -7,7 +7,7 @@ import React, {
   useCallback,
   useMemo,
 } from "react";
-import { RotateCcw, Loader2, Volume2, VolumeX, Info, Timer, Clock } from "lucide-react";
+import { RotateCcw, Loader2, Volume2, VolumeX, Info, Timer, Clock, Palette, ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useTypingSession } from "@/hooks/use-typing-session";
@@ -148,6 +148,31 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // ── Board appearance (white + black by default, overrides dark/light mode) ──
+  const [boardBg, setBoardBg] = useState("#ffffff");
+  const [boardText, setBoardText] = useState("#000000");
+  const [fontSize, setFontSize] = useState(14);
+  const [boardHeight, setBoardHeight] = useState(320);
+  const [showBoardSettings, setShowBoardSettings] = useState(false);
+
+  // Persist board prefs to localStorage
+  useEffect(() => {
+    const saved = localStorage.getItem("kk-board-prefs");
+    if (saved) {
+      try {
+        const p = JSON.parse(saved);
+        if (p.boardBg) setBoardBg(p.boardBg);
+        if (p.boardText) setBoardText(p.boardText);
+        if (p.fontSize) setFontSize(p.fontSize);
+        if (p.boardHeight) setBoardHeight(p.boardHeight);
+      } catch { /* ignore */ }
+    }
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("kk-board-prefs", JSON.stringify({ boardBg, boardText, fontSize, boardHeight }));
+  }, [boardBg, boardText, fontSize, boardHeight]);
 
   // ── Time state ───────────────────────────────────────────────
   const [timeLimit, setTimeLimit] = useState<number | null>(null);
@@ -589,6 +614,113 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         </div>
       )}
 
+      {/* ── Board appearance settings ──────────────────────────── */}
+      <div className="flex flex-col gap-2">
+        <button
+          onClick={() => setShowBoardSettings((v) => !v)}
+          className="self-start inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors font-mono"
+          aria-expanded={showBoardSettings}
+          aria-controls="board-settings-panel"
+          id="board-settings-toggle"
+        >
+          <Palette size={12} aria-hidden />
+          Board
+          {showBoardSettings ? <ChevronUp size={11} aria-hidden /> : <ChevronDown size={11} aria-hidden />}
+        </button>
+
+        {showBoardSettings && (
+          <div
+            id="board-settings-panel"
+            className="flex flex-wrap items-center gap-x-5 gap-y-3 px-3 py-3 rounded border border-border bg-card/60 backdrop-blur-sm animate-fade-up"
+            role="group"
+            aria-label="Board appearance settings"
+          >
+            {/* Board background */}
+            <label className="flex items-center gap-2 text-xs text-muted-foreground font-mono cursor-pointer">
+              <span>Board</span>
+              <div className="relative w-6 h-6">
+                <input
+                  type="color"
+                  value={boardBg}
+                  onChange={(e) => setBoardBg(e.target.value)}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  aria-label="Board background color"
+                  id="board-bg-picker"
+                />
+                <div
+                  className="w-6 h-6 rounded border border-border shadow-sm"
+                  style={{ backgroundColor: boardBg }}
+                  aria-hidden
+                />
+              </div>
+            </label>
+
+            {/* Text color */}
+            <label className="flex items-center gap-2 text-xs text-muted-foreground font-mono cursor-pointer">
+              <span>Text</span>
+              <div className="relative w-6 h-6">
+                <input
+                  type="color"
+                  value={boardText}
+                  onChange={(e) => setBoardText(e.target.value)}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  aria-label="Board text color"
+                  id="board-text-picker"
+                />
+                <div
+                  className="w-6 h-6 rounded border border-border shadow-sm"
+                  style={{ backgroundColor: boardText }}
+                  aria-hidden
+                />
+              </div>
+            </label>
+
+            {/* Font size */}
+            <label className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
+              <span>Size</span>
+              <input
+                type="range"
+                min={11}
+                max={24}
+                step={1}
+                value={fontSize}
+                onChange={(e) => setFontSize(Number(e.target.value))}
+                className="w-24 accent-foreground"
+                aria-label="Font size"
+                id="board-font-size"
+              />
+              <span className="tabular-nums w-6 text-foreground">{fontSize}px</span>
+            </label>
+
+            {/* Board height */}
+            <label className="flex items-center gap-2 text-xs text-muted-foreground font-mono">
+              <span>Height</span>
+              <input
+                type="range"
+                min={200}
+                max={700}
+                step={20}
+                value={boardHeight}
+                onChange={(e) => setBoardHeight(Number(e.target.value))}
+                className="w-24 accent-foreground"
+                aria-label="Board height"
+                id="board-height"
+              />
+              <span className="tabular-nums w-10 text-foreground">{boardHeight}px</span>
+            </label>
+
+            {/* Reset to defaults */}
+            <button
+              onClick={() => { setBoardBg("#ffffff"); setBoardText("#000000"); setFontSize(14); setBoardHeight(320); }}
+              className="ml-auto text-xs text-muted-foreground hover:text-foreground font-mono underline underline-offset-2 transition-colors"
+              id="board-reset-defaults"
+            >
+              Reset
+            </button>
+          </div>
+        )}
+      </div>
+
       {/* Typing surface */}
       <div
         ref={containerRef}
@@ -599,10 +731,16 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         aria-readonly={status === "completed"}
         aria-describedby="typing-instructions"
         className={cn(
-          "typing-surface p-6 min-h-48 rounded",
+          "typing-surface p-6 rounded",
           "focus:outline-none focus:ring-2 focus:ring-ring/30",
           "cursor-text select-none overflow-hidden relative"
         )}
+        style={{
+          backgroundColor: boardBg,
+          color: boardText,
+          fontSize: `${fontSize}px`,
+          minHeight: `${boardHeight}px`,
+        }}
         onFocus={() => inputRef.current?.focus()}
       >
         {loadState === "loading" && (
