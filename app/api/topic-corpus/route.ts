@@ -3,7 +3,9 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { aiChat } from "@/lib/ai/provider";
 import { tavilySearch } from "@/lib/search/tavily";
-import { checkAIRateLimit, getIP } from "@/lib/rate-limit";
+import { getIP } from "@/lib/rate-limit";
+import { redisCheckAITopicRateLimit } from "@/lib/redis-rate-limit";
+import { getTopicCache, setTopicCache } from "@/lib/redis-cache";
 import { sanitizeForPrompt } from "@/lib/utils";
 
 const requestSchema = z.object({
@@ -11,17 +13,17 @@ const requestSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  // Auth + rate limiting
+  // Auth + Redis-backed rate limiting
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const ip = getIP(request.headers);
   const rateLimitKey = user?.id ?? ip;
 
-  const rateLimit = checkAIRateLimit(rateLimitKey, "topic-corpus");
+  const rateLimit = await redisCheckAITopicRateLimit(rateLimitKey);
   if (!rateLimit.success) {
     return NextResponse.json(
       { error: "Rate limit exceeded." },
-      { status: 429 }
+      { status: 429, headers: { "Retry-After": String(Math.ceil((rateLimit.resetAt - Date.now()) / 1000)) } }
     );
   }
 
@@ -41,7 +43,17 @@ export async function POST(request: NextRequest) {
   const { topic } = parsed.data;
   const safeTopic = sanitizeForPrompt(topic);
 
-  // Check cache in custom_topics table if user is authenticated
+  // ── 1. Check Redis cache (global, 24h TTL) ──────────────────
+  const redisHit = await getTopicCache(safeTopic);
+  if (redisHit) {
+    return NextResponse.json({
+      text: redisHit.text,
+      sources: redisHit.sources,
+      source: "redis-cache",
+    });
+  }
+
+  // ── 2. Check Supabase per-user cache ────────────────────────
   if (user) {
     const { data: cached } = await supabase
       .from("custom_topics")
@@ -103,7 +115,10 @@ export async function POST(request: NextRequest) {
     snippet: r.content.slice(0, 200),
   }));
 
-  // Cache in database if user is authenticated
+  // ── Persist to Redis (global cache, 24h) ────────────────────
+  await setTopicCache(safeTopic, { text: generatedText, sources });
+
+  // ── Persist to Supabase (per-user, for dashboard history) ───
   if (user) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     await (supabase as any).from("custom_topics").upsert({

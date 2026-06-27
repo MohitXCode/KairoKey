@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { aiChat } from "@/lib/ai/provider";
 import { LRUCache } from "@/lib/corpus/lru-cache";
 import { getFallbackText } from "@/lib/corpus/fallback-bank";
-import { checkAIRateLimit, getIP } from "@/lib/rate-limit";
+import { getIP } from "@/lib/rate-limit";
+import { redisCheckAIGenerateRateLimit } from "@/lib/redis-rate-limit";
 import { sanitizeForPrompt } from "@/lib/utils";
 
 // In-memory LRU cache (max 200 entries)
@@ -74,13 +75,13 @@ const LANGUAGE_EXAMPLES: Record<string, string> = {
 // ── Route handler ────────────────────────────────────────────
 
 export async function POST(request: NextRequest) {
-  // Rate limiting (per user if authenticated, per IP otherwise)
+  // Rate limiting — Redis-backed sliding window (persists across instances)
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const ip = getIP(request.headers);
   const rateLimitKey = user?.id ?? ip;
 
-  const rateLimit = checkAIRateLimit(rateLimitKey, "generate-corpus");
+  const rateLimit = await redisCheckAIGenerateRateLimit(rateLimitKey);
   if (!rateLimit.success) {
     return NextResponse.json(
       { error: "Rate limit exceeded. Please wait before generating more content." },

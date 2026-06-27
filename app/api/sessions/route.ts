@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { minifyKeystrokeLog } from "@/lib/typing/keystroke-codec";
+import { isSessionDuplicate } from "@/lib/redis-cache";
 
 const sessionSchema = z.object({
   mode: z.enum(["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose"]),
@@ -53,6 +54,17 @@ export async function POST(request: NextRequest) {
       { error: "Invalid session data", details: parsed.error.flatten().fieldErrors },
       { status: 400 }
     );
+  }
+
+  // ── Dedup guard (Redis) ─────────────────────────────────
+  // Prevent double-writes if client retries within 60 s
+  const isDuplicate = await isSessionDuplicate(
+    user.id,
+    parsed.data.wpm,
+    parsed.data.char_count
+  );
+  if (isDuplicate) {
+    return NextResponse.json({ ok: true, deduplicated: true }, { status: 200 });
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
