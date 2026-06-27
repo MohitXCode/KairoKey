@@ -7,7 +7,7 @@ import { Menu, X, Keyboard, User, LayoutDashboard, Settings, LogOut } from "luci
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/utils";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
-
+import { createClient } from "@/lib/supabase/client";
 
 const NAV_LINKS = [
   { href: "/test", label: "Practice" },
