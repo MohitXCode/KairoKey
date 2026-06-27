@@ -67,84 +67,197 @@ const CHUNK_WORDS = 80;
 // Trigger next chunk fetch when user has typed this fraction of current text
 const PREFETCH_AT_FRACTION = 0.8; // = "line 8 of 10"
 
-// ── Voice narration hook ──────────────────────────────────────
-function useVoiceNarration(text: string, enabled: boolean) {
-  const utteranceRef   = useRef<SpeechSynthesisUtterance | null>(null);
-  const resumeTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+// ── Voice narration — position-driven, chunk-based ───────────
 
+/** Words spoken per TTS burst */
+const NARR_CHUNK = 4;
+
+/** How many chars behind the narration head the cursor can be before we stop */
+const NARR_MAX_BEHIND = 30;
+
+/**
+ * Build word chunks from a passage, each with the char position of its last character.
+ * This lets us trigger the next chunk when the cursor reaches that position.
+ */
+function buildChunks(text: string): Array<{ phrase: string; triggerPos: number }> {
+  const chunks: Array<{ phrase: string; triggerPos: number }> = [];
+  const re = /\S+/g;
+  let m: RegExpExecArray | null;
+  const words: Array<{ w: string; end: number }> = [];
+  while ((m = re.exec(text)) !== null) {
+    words.push({ w: m[0], end: m.index + m[0].length });
+  }
+  for (let i = 0; i < words.length; i += NARR_CHUNK) {
+    const slice = words.slice(i, i + NARR_CHUNK);
+    chunks.push({
+      phrase: slice.map(x => x.w).join(" "),
+      // trigger next chunk when cursor reaches end of the PREVIOUS chunk's last word
+      triggerPos: i === 0 ? 0 : words[i - 1].end,
+    });
+  }
+  return chunks;
+}
+
+/**
+ * Priority list for a calm female English voice.
+ * The browser picks from available system voices — we prefer the ones that sound
+ * most natural and human. "Google US English Female" is the best on Chrome/Android.
+ */
+const FEMALE_VOICE_PRIORITY = [
+  "Google US English Female",
+  "Microsoft Zira - English (United States)",
+  "Microsoft Zira Desktop - English (United States)",
+  "Samantha",          // macOS
+  "Karen",             // macOS Australian
+  "Victoria",          // macOS UK
+  "Moira",             // macOS Irish
+  "Tessa",             // macOS South African
+  "Google UK English Female",
+  "Google Australian English",
+];
+
+function pickFemaleVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  for (const name of FEMALE_VOICE_PRIORITY) {
+    const v = voices.find(v => v.name === name || v.name.startsWith(name));
+    if (v) return v;
+  }
+  // Fallback: first English voice
+  return voices.find(v => v.lang.startsWith("en"));
+}
+
+/**
+ * useVoiceNarration
+ *
+ * Chunk-based narration that stays in sync with the user's cursor position:
+ * - Speaks the next 4-word chunk when the cursor reaches the previous chunk's end
+ * - Stops speaking if the cursor falls > NARR_MAX_BEHIND chars behind the narration head
+ * - Automatically resumes when the cursor catches up
+ * - Uses the best available calm female English voice
+ */
+function useVoiceNarration(
+  text: string,
+  enabled: boolean,
+  position: number,
+  status: string,
+) {
   const [supported] = useState(
     typeof window !== "undefined" && "speechSynthesis" in window
   );
-  const [rate, setRate] = useState(1.0);
+  const [rate, setRate]     = useState(0.9);
   const [speaking, setSpeaking] = useState(false);
 
-  const clearResume = useCallback(() => {
-    if (resumeTimerRef.current) {
-      clearInterval(resumeTimerRef.current);
-      resumeTimerRef.current = null;
-    }
-  }, []);
+  const voiceRef     = useRef<SpeechSynthesisVoice | undefined>(undefined);
+  const chunksRef    = useRef<ReturnType<typeof buildChunks>>([]);
+  const nextIdxRef   = useRef(0);   // next chunk to speak
+  const waitingRef   = useRef(false); // true = paused, waiting for cursor to catch up
+  const busyRef      = useRef(false); // true = TTS is currently speaking
+
+  // Load voices (Chrome loads them async)
+  useEffect(() => {
+    if (!supported) return;
+    const load = () => {
+      voiceRef.current = pickFemaleVoice(window.speechSynthesis.getVoices());
+    };
+    load();
+    window.speechSynthesis.onvoiceschanged = load;
+    return () => { window.speechSynthesis.onvoiceschanged = null; };
+  }, [supported]);
+
+  // Rebuild chunks when passage changes
+  useEffect(() => {
+    chunksRef.current = buildChunks(text);
+    nextIdxRef.current = 0;
+    waitingRef.current = false;
+    busyRef.current    = false;
+    if (supported) window.speechSynthesis.cancel();
+    setSpeaking(false);
+  }, [text, supported]);
+
+  /** Speak one chunk at the given index */
+  const speakChunk = useCallback((idx: number) => {
+    if (!supported) return;
+    const chunk = chunksRef.current[idx];
+    if (!chunk) return;
+
+    const utt = new SpeechSynthesisUtterance(chunk.phrase);
+    utt.rate  = rate;
+    utt.pitch = 1.1;  // slightly higher = calmer, more feminine tone
+    utt.lang  = "en-US";
+    if (voiceRef.current) utt.voice = voiceRef.current;
+
+    utt.onstart = () => { setSpeaking(true); busyRef.current = true; };
+    utt.onend   = () => {
+      busyRef.current = false;
+      setSpeaking(false);
+      // After this chunk ends, the position-tracking effect will fire the next one
+    };
+    utt.onerror = () => { busyRef.current = false; setSpeaking(false); };
+
+    window.speechSynthesis.speak(utt);
+  }, [rate, supported]);
 
   const stop = useCallback(() => {
     if (!supported) return;
     window.speechSynthesis.cancel();
-    clearResume();
+    busyRef.current  = false;
     setSpeaking(false);
-  }, [supported, clearResume]);
+  }, [supported]);
 
-  const speak = useCallback(() => {
-    if (!supported || !text) return;
-    window.speechSynthesis.cancel();
-    clearResume();
-
-    const startSpeaking = () => {
-      const utt = new SpeechSynthesisUtterance(text);
-      utt.rate = rate;
-      utt.lang = "en-US";
-
-      // Prefer a local English voice for reliability
-      const voices = window.speechSynthesis.getVoices();
-      const enVoice =
-        voices.find(v => v.lang.startsWith("en") && v.localService) ??
-        voices.find(v => v.lang.startsWith("en")) ??
-        voices[0];
-      if (enVoice) utt.voice = enVoice;
-
-      utt.onstart  = () => setSpeaking(true);
-      utt.onend    = () => { setSpeaking(false); clearResume(); };
-      utt.onerror  = () => { setSpeaking(false); clearResume(); };
-      utteranceRef.current = utt;
-      window.speechSynthesis.speak(utt);
-
-      // Chrome bug: speech silently stops after ~15s on long passages.
-      // Workaround: pause + resume every 10 s while speaking.
-      resumeTimerRef.current = setInterval(() => {
-        if (!window.speechSynthesis.speaking) { clearResume(); return; }
-        window.speechSynthesis.pause();
-        window.speechSynthesis.resume();
-      }, 10_000);
-    };
-
-    // Chrome loads voices asynchronously — wait if not ready yet
-    const voices = window.speechSynthesis.getVoices();
-    if (voices.length > 0) {
-      startSpeaking();
-    } else {
-      window.speechSynthesis.onvoiceschanged = () => {
-        window.speechSynthesis.onvoiceschanged = null;
-        startSpeaking();
-      };
-    }
-  }, [text, rate, supported, clearResume]);
-
+  // ── Core: watch cursor position and drive narration ──────────
   useEffect(() => {
-    if (!enabled) stop();
+    if (!enabled || !text || status !== "active" || !supported) return;
+
+    const chunks = chunksRef.current;
+    if (!chunks.length) return;
+
+    const idx = nextIdxRef.current;
+    if (idx >= chunks.length) return; // passage finished
+
+    const chunk = chunks[idx];
+
+    // How far ahead of cursor is the narration head?
+    const narrationHead = idx > 0 ? chunks[idx - 1].triggerPos : 0;
+    const behind = narrationHead - position;
+
+    if (behind > NARR_MAX_BEHIND) {
+      // User fell too far behind → stop and wait
+      if (!waitingRef.current) {
+        window.speechSynthesis.cancel();
+        busyRef.current  = false;
+        setSpeaking(false);
+        waitingRef.current = true;
+      }
+      return;
+    }
+
+    // User is close enough and we're not busy speaking → fire next chunk
+    if (!busyRef.current && position >= chunk.triggerPos) {
+      waitingRef.current = false;
+      nextIdxRef.current = idx + 1;
+      speakChunk(idx);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [position, enabled, text, status, supported, speakChunk]);
+
+  // Stop when narration toggled off
+  useEffect(() => {
+    if (!enabled) {
+      stop();
+      nextIdxRef.current = 0;
+      waitingRef.current = false;
+    }
   }, [enabled, stop]);
 
   // Cleanup on unmount
   useEffect(() => () => { stop(); }, [stop]);
 
-  return { supported, speaking, speak, stop, rate, setRate };
+  const restart = useCallback(() => {
+    stop();
+    nextIdxRef.current = 0;
+    waitingRef.current = false;
+  }, [stop]);
+
+  return { supported, speaking, speak: restart, stop, rate, setRate };
 }
 
 // ── Countdown display helper ──────────────────────────────────
@@ -462,7 +575,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
 
   // ── Voice ────────────────────────────────────────────────────
   const { supported: voiceSupported, speaking, speak, stop, rate, setRate } =
-    useVoiceNarration(passage, voiceEnabled);
+    useVoiceNarration(passage, voiceEnabled, position, status);
 
   // ── Passage rendering ────────────────────────────────────────
   // Render the full passage — chunks are small (~80 words each) so
@@ -725,7 +838,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         <div className="flex items-center gap-2">
           {typingMode === "topic" && voiceSupported && (
             <button
-              onClick={() => { setVoiceEnabled((v) => !v); if (!voiceEnabled) speak(); else stop(); }}
+              onClick={() => setVoiceEnabled((v) => !v)}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
               aria-label={voiceEnabled ? "Disable voice narration" : "Enable voice narration"}
             >
