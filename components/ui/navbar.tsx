@@ -64,6 +64,13 @@ export function Navbar() {
               <li key={href}>
                 <Link
                   href={href}
+                  onClick={(e) => {
+                    // Force a hard reload when clicking the same page (e.g. Practice while results are showing)
+                    if (pathname === href.split("?")[0] || pathname.startsWith(href.split("?")[0] + "/")) {
+                      e.preventDefault();
+                      window.location.href = href;
+                    }
+                  }}
                   className={cn(
                     "px-3 py-1.5 rounded text-sm font-medium transition-colors duration-150 focus-ring",
                     pathname === href || pathname.startsWith(href.split("?")[0] + "/")
@@ -109,6 +116,12 @@ export function Navbar() {
               <li key={href}>
                 <Link
                   href={href}
+                  onClick={(e) => {
+                    if (pathname === href.split("?")[0] || pathname.startsWith(href.split("?")[0] + "/")) {
+                      e.preventDefault();
+                      window.location.href = href;
+                    }
+                  }}
                   className={cn(
                     "flex items-center px-3 py-2.5 rounded text-sm font-medium transition-colors",
                     pathname === href
