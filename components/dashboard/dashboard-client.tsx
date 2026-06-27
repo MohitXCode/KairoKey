@@ -291,7 +291,7 @@ export function DashboardClient({ profile, sessions, userId, activityDates }: Da
           </div>
 
           {/* Rows — scrollable */}
-          <div className="overflow-y-auto max-h-[320px] scrollbar-thin">
+          <div className="overflow-y-auto max-h-[120px] scrollbar-thin">
             {filteredSessions.length === 0 ? (
               <div className="py-8 text-center text-sm text-muted-foreground font-mono">
                 No sessions in this range.
