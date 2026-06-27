@@ -578,33 +578,65 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     useVoiceNarration(passage, voiceEnabled, position, status);
 
   // ── Passage rendering ────────────────────────────────────────
-  // Render the full passage — chunks are small (~80 words each) so
-  // there is no performance issue, and slicing caused text to slide left.
+  // Group chars into words. Each word is wrapped in an inline-block <span>
+  // so the browser treats the whole word as an atomic unit — this prevents
+  // characters from being split across lines mid-word.
   const renderedChars = useMemo(() => {
     if (!passage) return null;
-    return passage.split("").map((char, i) => {
-      let state: "correct" | "error" | "cursor" | "pending" = "pending";
-      if (i < position) {
-        state = "correct";
-      } else if (i === position) {
-        // Show red on cursor when the last keystroke here was wrong
-        state = cursorError ? "error" : "cursor";
+
+    // Tokenise: words vs whitespace/newlines
+    type Token = { chars: string[]; start: number; isSpace: boolean };
+    const tokens: Token[] = [];
+    let i = 0;
+    while (i < passage.length) {
+      const ch = passage[i];
+      if (ch === " " || ch === "\n") {
+        tokens.push({ chars: [ch], start: i, isSpace: true });
+        i++;
+      } else {
+        const start = i;
+        const wordChars: string[] = [];
+        while (i < passage.length && passage[i] !== " " && passage[i] !== "\n") {
+          wordChars.push(passage[i]);
+          i++;
+        }
+        tokens.push({ chars: wordChars, start, isSpace: false });
       }
-      const isNewline = char === "\n";
+    }
+
+    return tokens.map((token) => {
+      const charSpans = token.chars.map((char, j) => {
+        const gi = token.start + j; // global index
+        let state: "correct" | "error" | "cursor" | "pending" = "pending";
+        if (gi < position)        state = "correct";
+        else if (gi === position) state = cursorError ? "error" : "cursor";
+
+        const isNewline = char === "\n";
+        return (
+          <span
+            key={gi}
+            className={cn(
+              "relative",
+              state === "correct" && "char-correct",
+              state === "error"   && "char-error",
+              state === "pending" && "char-pending",
+              state === "cursor"  && "char-cursor",
+              isNewline           && "block",
+            )}
+            aria-hidden
+          >
+            {isNewline ? "\n" : char === " " ? "\u00A0" : char}
+          </span>
+        );
+      });
+
+      // Spaces / newlines: plain inline (natural break opportunity)
+      if (token.isSpace) return charSpans;
+
+      // Words: inline-block so the browser never breaks them mid-character
       return (
-        <span
-          key={i}
-          className={cn(
-            "relative",
-            state === "correct" && "char-correct",
-            state === "error" && "char-error",
-            state === "pending" && "char-pending",
-            state === "cursor" && "char-cursor",
-            isNewline && "block"
-          )}
-          aria-hidden
-        >
-          {isNewline ? "\n" : char === " " ? "\u00A0" : char}
+        <span key={token.start} className="inline-block">
+          {charSpans}
         </span>
       );
     });
