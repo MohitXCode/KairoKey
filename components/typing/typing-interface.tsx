@@ -362,6 +362,8 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const [loadState, setLoadState] = useState<LoadState>("idle");
   const [isStreaming, setIsStreaming] = useState(false); // true when > 1 min mode
   const [isFetchingChunk, setIsFetchingChunk] = useState(false);
+  // Fake-progress for loading state — psychological: fast start, eases to 90%, snaps to 100%
+  const [fakeProgress, setFakeProgress] = useState(0);
 
   // Track which "length boundary" we last triggered a prefetch at
   // so we only fetch once per trigger window
@@ -395,7 +397,26 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   // ── Difficulty ──────────────────────────────────────────────────
   const [difficulty, setDifficulty] = useState<Difficulty>("intermediate");
 
-  // Persist board prefs to localStorage
+  // ── Fake progress bar — drives during loading, snaps on ready ──
+  useEffect(() => {
+    if (loadState === "loading") {
+      setFakeProgress(3); // immediate small jump
+      const id = setInterval(() => {
+        setFakeProgress(prev => {
+          if (prev >= 90) return prev;  // plateau — wait for real data
+          const inc = Math.max(0.4, (90 - prev) * 0.045); // eased: fast then slow
+          return Math.min(90, prev + inc);
+        });
+      }, 80);
+      return () => clearInterval(id);
+    } else if (loadState === "ready") {
+      setFakeProgress(100);           // snap to 100% on arrival
+    } else {
+      setFakeProgress(0);             // reset on idle / error
+    }
+  }, [loadState]);
+
+  // ── Persist board prefs to localStorage ──────────────────────
   useEffect(() => {
     const saved = localStorage.getItem("kk-board-prefs");
     if (saved) {
@@ -1159,9 +1180,17 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         onFocus={() => inputRef.current?.focus()}
       >
         {loadState === "loading" && (
-          <div className="flex items-center gap-2 text-muted-foreground text-sm">
-            <Loader2 size={14} className="animate-spin" aria-hidden />
-            Generating passage...
+          <div className="flex flex-col gap-2.5 py-10 px-2">
+            <div className="flex items-center justify-between text-[11px] font-mono text-muted-foreground">
+              <span>Generating passage</span>
+              <span className="tabular-nums">{Math.round(fakeProgress)}%</span>
+            </div>
+            <div className="h-px w-full bg-border rounded-full overflow-hidden">
+              <div
+                className="h-full bg-foreground rounded-full transition-all duration-150 ease-out"
+                style={{ width: `${fakeProgress}%` }}
+              />
+            </div>
           </div>
         )}
 
