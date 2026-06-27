@@ -866,12 +866,12 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         >
           {needsEnter ? (
             <>
-              <span className="text-base leading-none">&crarr;</span>
+              <span className="text-base leading-none">&#8629;</span>
               Enter
             </>
           ) : (
             <>
-              <span className="text-base leading-none">&blank;</span>
+              <span className="text-base leading-none">&#9251;</span>
               Space
             </>
           )}
