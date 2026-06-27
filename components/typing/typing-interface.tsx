@@ -614,7 +614,8 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   useEffect(() => {
     if (status !== "active") return;
     const cursor = containerRef.current?.querySelector(".char-cursor");
-    cursor?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    // "instant" avoids micro-jitter that "smooth" causes on space keystroke
+    cursor?.scrollIntoView({ block: "nearest", behavior: "instant" as ScrollBehavior });
   }, [position, status]);
 
   // ── Voice ────────────────────────────────────────────────────
