@@ -238,10 +238,119 @@ export function DashboardClient({ profile, sessions, userId, activityDates }: Da
         />
       </div>
 
-      {/* Streak heatmap */}
-      <StreakHeatmap activityDates={activityDates} />
+      {/* ── Streak + Sessions — one unified card ─────────────────── */}
+      <div className="border border-border rounded bg-card overflow-hidden flex flex-col lg:flex-row">
+        {/* LEFT: Streak heatmap — no outer border, sits inside the card */}
+        <div className="lg:border-r border-border border-b lg:border-b-0 shrink-0">
+          <StreakHeatmap activityDates={activityDates} noBorder />
+        </div>
 
-      {/* WPM chart */}
+        {/* RIGHT: Recent sessions */}
+        <div className="flex flex-col flex-1 min-w-0">
+          {/* Header */}
+          <div className="flex items-center justify-between gap-3 px-4 py-3 border-b border-border flex-wrap">
+            <div className="flex items-center gap-2">
+              <Clock size={13} className="text-muted-foreground" />
+              <span className="eyebrow">Recent Sessions</span>
+              <span className="text-xs text-muted-foreground font-mono">
+                ({filteredSessions.length}{filteredSessions.length !== sessions.length ? ` of ${sessions.length}` : ""})
+              </span>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <ArrowUpDown size={11} className="text-muted-foreground" />
+              {([
+                { key: "date-desc", label: "Newest" },
+                { key: "date-asc",  label: "Oldest" },
+                { key: "wpm-desc",  label: "WPM ↓" },
+                { key: "wpm-asc",   label: "WPM ↑" },
+              ] as const).map(({ key, label }) => (
+                <button
+                  key={key}
+                  onClick={() => setSessionFilter(key)}
+                  className={cn(
+                    "px-2 py-0.5 rounded text-[11px] font-mono transition-colors border",
+                    sessionFilter === key
+                      ? "border-foreground bg-foreground text-background"
+                      : "border-border text-muted-foreground hover:border-muted-foreground"
+                  )}
+                >
+                  {label}
+                </button>
+              ))}
+              <SessionCalendar value={dateRange} onChange={setDateRange} />
+            </div>
+          </div>
+
+          {/* Column headers */}
+          <div className="grid grid-cols-[1fr_64px_64px_64px_80px] text-xs eyebrow border-b border-border px-4 py-2 bg-muted/40">
+            <span>Mode</span>
+            <span className="text-right">WPM</span>
+            <span className="text-right">Acc</span>
+            <span className="text-right">Time</span>
+            <span className="text-right">Date</span>
+          </div>
+
+          {/* Rows */}
+          {filteredSessions.length === 0 ? (
+            <div className="py-8 text-center text-sm text-muted-foreground font-mono">
+              No sessions in this range.
+            </div>
+          ) : (
+            [...filteredSessions]
+              .sort((a, b) => {
+                if (sessionFilter === "date-desc") return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+                if (sessionFilter === "date-asc")  return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+                if (sessionFilter === "wpm-desc")  return b.wpm - a.wpm;
+                return a.wpm - b.wpm;
+              })
+              .slice(0, sessionsExpanded ? filteredSessions.length : SESSIONS_PREVIEW)
+              .map((session) => (
+                <div
+                  key={session.id}
+                  className="grid grid-cols-[1fr_64px_64px_64px_80px] text-sm px-4 py-2.5 border-b border-border/40 last:border-0 hover:bg-accent/30 transition-colors"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <Badge variant="outline" className="text-[10px] capitalize">
+                      {session.mode}
+                    </Badge>
+                  </div>
+                  <div className="font-mono text-right tabular-nums text-sm">
+                    {Math.round(session.wpm)}
+                  </div>
+                  <div className={cn(
+                    "font-mono text-right tabular-nums text-sm",
+                    session.accuracy >= 97 ? "text-[--success-state]"
+                    : session.accuracy >= 92 ? "text-[--warning-text]"
+                    : "text-destructive"
+                  )}>
+                    {Math.round(session.accuracy)}%
+                  </div>
+                  <div className="font-mono text-right tabular-nums text-muted-foreground text-sm">
+                    {Math.round(session.duration_ms / 1000)}s
+                  </div>
+                  <div className="text-right text-muted-foreground text-xs">
+                    {new Date(session.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                  </div>
+                </div>
+              ))
+          )}
+
+          {/* Show more / less */}
+          {filteredSessions.length > SESSIONS_PREVIEW && (
+            <button
+              onClick={() => setSessionsExpanded((e) => !e)}
+              className="flex items-center justify-center gap-1.5 text-xs font-mono text-muted-foreground hover:text-foreground transition-colors py-2.5 border-t border-border/50 hover:bg-accent/20"
+            >
+              {sessionsExpanded ? (
+                <><ChevronUp size={12} /> Show less</>
+              ) : (
+                <><ChevronDown size={12} /> View all {filteredSessions.length} sessions</>
+              )}
+            </button>
+          )}
+        </div>
+      </div>
+
       <div className="border border-border rounded bg-card p-6">
         <div className="flex items-center justify-between gap-4 mb-6 flex-wrap">
           <div className="flex items-center gap-2">

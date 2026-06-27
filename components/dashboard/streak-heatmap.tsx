@@ -8,6 +8,8 @@ type Level = 0 | 1 | 2 | 3 | 4;
 
 interface StreakHeatmapProps {
   activityDates: string[];
+  /** Render without the outer border/card shell (for embedding inside another card) */
+  noBorder?: boolean;
 }
 
 const MONTHS_FULL  = ["January","February","March","April","May","June",
@@ -57,7 +59,7 @@ function Tip({ label, x, y }: { label: string; x: number; y: number }) {
   );
 }
 
-export function StreakHeatmap({ activityDates }: StreakHeatmapProps) {
+export function StreakHeatmap({ activityDates, noBorder }: StreakHeatmapProps) {
   const today = useMemo(() => { const d = new Date(); d.setHours(0,0,0,0); return d; }, []);
   const curYM = toYM(today);
 
@@ -156,8 +158,12 @@ export function StreakHeatmap({ activityDates }: StreakHeatmapProps) {
   const selM  = parseInt(selectedYM.split("-")[1]) - 1;
   const selY  = selectedYM.split("-")[0];
 
+  const wrapper = noBorder
+    ? "flex flex-col gap-4 p-5 h-full"
+    : "border border-border rounded bg-card p-6 flex flex-col gap-4";
+
   return (
-    <div className="border border-border rounded bg-card p-6 flex flex-col gap-4">
+    <div className={wrapper}>
 
       {/* ── Header ──────────────────────────────────────────────── */}
       <div className="flex items-center justify-between flex-wrap gap-3">
