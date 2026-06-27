@@ -260,6 +260,33 @@ function useVoiceNarration(
   return { supported, speaking, speak: restart, stop, rate, setRate };
 }
 
+// ── Random topic list ────────────────────────────────────────
+const RANDOM_TOPICS = [
+  "Black holes and space-time", "The history of the internet", "How vaccines work",
+  "Climate change explained", "Ancient Roman engineering", "The psychology of habits",
+  "Quantum computing basics", "The French Revolution", "Ocean biodiversity",
+  "Machine learning fundamentals", "The Renaissance era", "Plate tectonics",
+  "The human immune system", "Cryptocurrency and blockchain", "Ancient Greek philosophy",
+  "The Industrial Revolution", "DNA and genetics", "Artificial intelligence ethics",
+  "The solar system", "World War II causes", "Mindfulness and meditation",
+  "The Amazon rainforest", "How airplanes fly", "The Roman Empire decline",
+  "Neural networks explained", "The Cold War", "Photosynthesis and plants",
+  "The history of music", "Relativity theory", "The human brain",
+  "Evolution and natural selection", "The Silk Road", "Nuclear energy",
+  "Stoicism philosophy", "The Crusades", "Antibiotics and bacteria",
+  "The Big Bang theory", "Japanese culture", "Economics and markets",
+  "The history of chess",
+] as const;
+
+const QUICK_TOPICS = [
+  "Space & cosmos", "Human history", "Science & biology",
+  "Technology & AI", "Philosophy", "Nature & climate", "Mathematics",
+] as const;
+
+function pickRandom<T>(arr: readonly T[]): T {
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
 // ── Countdown display helper ──────────────────────────────────
 function formatTime(seconds: number) {
   const m = Math.floor(seconds / 60);
@@ -334,6 +361,13 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const [sources, setSources] = useState<Array<{ title: string; url: string }>>([]);
   const [isOffline, setIsOffline] = useState(false);
 
+  // ── Topic picker (topic mode) ─────────────────────────────────
+  const [activeTopic, setActiveTopic] = useState(topic ?? "");
+  const [topicInput, setTopicInput]   = useState(topic ?? "");
+  const [showTopicPicker, setShowTopicPicker] = useState(
+    mode === "topic" && !topic
+  );
+
   // ── Voice ────────────────────────────────────────────────────
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -397,7 +431,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     if (isFetchingChunk) return;
     setIsFetchingChunk(true);
     try {
-      const { text, offline } = await fetchChunk(typingMode, topic, language, timeLimit, isFirst, difficulty);
+      const { text, offline } = await fetchChunk(typingMode, activeTopic || undefined, language, timeLimit, isFirst, difficulty);
       // Join chunks with a single space — continuous flow, no Enter key needed between chunks
       setPassage((prev) => (prev ? prev.trimEnd() + " " + text.trim() : text));
       if (offline) setIsOffline(true);
@@ -408,10 +442,13 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     } finally {
       setIsFetchingChunk(false);
     }
-  }, [isFetchingChunk, typingMode, topic, language, timeLimit, difficulty]);
+  }, [isFetchingChunk, typingMode, activeTopic, language, timeLimit, difficulty]);
 
   // ── Initial load ─────────────────────────────────────────────
   const loadInitial = useCallback(async () => {
+    // For topic mode, require an activeTopic before fetching
+    if (typingMode === "topic" && !activeTopic) return;
+
     setLoadState("loading");
     setPassage("");
     chunkCountRef.current = 0;
@@ -423,7 +460,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     setIsStreaming(willStream);
 
     try {
-      const { text, offline } = await fetchChunk(typingMode, topic, language, timeLimit, true, difficulty);
+      const { text, offline } = await fetchChunk(typingMode, activeTopic || undefined, language, timeLimit, true, difficulty);
       setPassage(text);
       if (offline) setIsOffline(true);
       chunkCountRef.current = 1;
@@ -431,7 +468,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     } catch {
       setLoadState("error");
     }
-  }, [typingMode, topic, language, timeLimit, difficulty]);
+  }, [typingMode, activeTopic, language, timeLimit, difficulty]);
 
   useEffect(() => {
     loadInitial();
@@ -647,7 +684,20 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     ? Math.min(100, Math.round((position / passage.length) * 100))
     : null;
 
-  // ── Reset ────────────────────────────────────────────────────
+  // ── Topic submit ──────────────────────────────────────────────
+  const handleTopicSubmit = useCallback(() => {
+    const t = topicInput.trim();
+    if (!t) return;
+    setActiveTopic(t);
+    setShowTopicPicker(false);
+  }, [topicInput]);
+
+  const handleChangeTopic = useCallback(() => {
+    setShowTopicPicker(true);
+    setTopicInput(activeTopic);
+  }, [activeTopic]);
+
+  // ── Reset ─────────────────────────────────────────────────────
   const handleReset = useCallback(() => {
     if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
     setTimeLeft(null);
@@ -827,9 +877,15 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
           )}>
             {DIFFICULTY_PRESETS.find(d => d.value === difficulty)?.label}
           </span>
-          {topic && (
-            <span className="text-xs text-muted-foreground font-mono truncate max-w-48">
-              {topic}
+          {typingMode === "topic" && activeTopic && (
+            <span className="flex items-center gap-1 text-xs text-muted-foreground font-mono truncate max-w-48">
+              <span className="truncate">{activeTopic}</span>
+              <button
+                onClick={handleChangeTopic}
+                className="shrink-0 underline hover:text-foreground transition-colors"
+              >
+                change
+              </button>
             </span>
           )}
           {timeLimit !== null && status === "idle" && (
@@ -1002,7 +1058,64 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         )}
       </div>
 
+      {/* ── Topic picker ──────────────────────────────────────────── */}
+      {typingMode === "topic" && showTopicPicker && (
+        <div className="border border-border rounded bg-card p-6 flex flex-col gap-5">
+          <div>
+            <p className="text-sm font-medium mb-1">What would you like to type about?</p>
+            <p className="text-xs text-muted-foreground">Enter any topic — history, science, philosophy, culture…</p>
+          </div>
+
+          {/* Input row */}
+          <div className="flex gap-2">
+            <input
+              id="topic-input"
+              type="text"
+              value={topicInput}
+              onChange={(e) => setTopicInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") handleTopicSubmit(); }}
+              placeholder="e.g. The history of the internet"
+              autoFocus
+              className="flex-1 px-3 py-2 rounded border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring/30 font-sans"
+            />
+            <button
+              onClick={() => setTopicInput(pickRandom(RANDOM_TOPICS))}
+              className="px-3 py-2 rounded border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors font-mono"
+              title="Pick a random topic"
+            >
+              Random
+            </button>
+            <button
+              onClick={handleTopicSubmit}
+              disabled={!topicInput.trim()}
+              className="px-4 py-2 rounded bg-foreground text-background text-xs font-medium hover:opacity-90 transition-opacity disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Generate →
+            </button>
+          </div>
+
+          {/* Quick-pick chips */}
+          <div className="flex flex-wrap gap-2">
+            {QUICK_TOPICS.map((qt) => (
+              <button
+                key={qt}
+                onClick={() => { setTopicInput(qt); }}
+                className={cn(
+                  "px-2.5 py-1 rounded border text-xs font-mono transition-colors",
+                  topicInput === qt
+                    ? "border-foreground text-foreground bg-foreground/5"
+                    : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/50"
+                )}
+              >
+                {qt}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Typing surface */}
+      {!showTopicPicker && (
       <div
         ref={containerRef}
         tabIndex={0}
@@ -1050,6 +1163,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
 
         <input ref={inputRef} className="sr-only" aria-hidden="true" readOnly tabIndex={-1} />
       </div>
+      )} {/* end !showTopicPicker */}
 
       <p id="typing-instructions" className="sr-only">
         Start typing the passage above. The text will highlight as you type. Press Backspace to correct errors.
