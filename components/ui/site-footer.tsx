@@ -55,16 +55,8 @@ const CREATOR_LINKS = [
   },
 ] as const;
 
-const FOOTER_LINKS = [
-  { href: "/privacy", label: "Privacy" },
-  { href: "/terms", label: "Terms" },
-  { href: "/security", label: "Security" },
-] as const;
-
 /* ─── Component ───────────────────────────────────────────────────────── */
 export function SiteFooter() {
-  const year = new Date().getFullYear();
-
   return (
     <footer
       className="w-full border-t border-border bg-background/80 backdrop-blur-sm"
@@ -72,84 +64,57 @@ export function SiteFooter() {
       aria-label="Site footer"
     >
       <div className="container-main py-4">
-        {/* Main row */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div className="flex items-center gap-3 flex-wrap">
+          {/* Keyboard icon + name */}
+          <Link
+            href="/"
+            className="flex items-center gap-2 group focus-ring rounded"
+            aria-label="KairoKey home"
+          >
+            <div className="w-5 h-5 rounded-[3px] border border-border flex items-center justify-center bg-primary/10 group-hover:bg-primary/20 transition-colors">
+              <Keyboard size={11} className="text-primary" />
+            </div>
+            <span className="font-display text-sm tracking-tight text-foreground">
+              KairoKey
+            </span>
+          </Link>
 
-          {/* Left — wordmark + built-by */}
-          <div className="flex items-center gap-3 flex-wrap justify-center sm:justify-start">
-            {/* Keyboard icon + name */}
-            <Link
-              href="/"
-              className="flex items-center gap-2 group focus-ring rounded"
-              aria-label="KairoKey home"
+          {/* Divider */}
+          <span className="text-muted-foreground/40 select-none">·</span>
+
+          {/* Built-by credit */}
+          <span className="text-xs text-muted-foreground font-sans">
+            Built with{" "}
+            <span className="text-red-400" aria-hidden="true">♥</span>{" "}
+            by{" "}
+            <a
+              href="https://mohitxcode.space"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono text-foreground/80 hover:text-foreground transition-colors underline underline-offset-2 decoration-dotted decoration-muted-foreground/40 hover:decoration-foreground/40"
+              aria-label="mohitxcode personal website"
             >
-              <div className="w-5 h-5 rounded-[3px] border border-border flex items-center justify-center bg-primary/10 group-hover:bg-primary/20 transition-colors">
-                <Keyboard size={11} className="text-primary" />
-              </div>
-              <span className="font-display text-sm tracking-tight text-foreground">
-                KairoKey
-              </span>
-            </Link>
+              mohitxcode
+            </a>
+          </span>
 
-            {/* Divider */}
-            <span className="text-muted-foreground/40 select-none hidden sm:inline">·</span>
-
-            {/* Built-by credit */}
-            <span className="text-xs text-muted-foreground font-sans">
-              Built with{" "}
-              <span className="text-red-400" aria-hidden="true">♥</span>{" "}
-              by{" "}
+          {/* Social icon buttons */}
+          <div className="flex items-center gap-1" role="list" aria-label="Creator social links">
+            {CREATOR_LINKS.map(({ id, href, icon, ariaLabel, label }) => (
               <a
-                href="https://mohitxcode.space"
+                key={id}
+                id={`footer-${id}`}
+                href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-mono text-foreground/80 hover:text-foreground transition-colors underline underline-offset-2 decoration-dotted decoration-muted-foreground/40 hover:decoration-foreground/40"
-                aria-label="mohitxcode personal website"
+                aria-label={ariaLabel}
+                title={label}
+                className="inline-flex items-center justify-center w-6 h-6 rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-all duration-150 focus-ring"
+                role="listitem"
               >
-                mohitxcode
+                {icon}
               </a>
-            </span>
-
-            {/* Social icon buttons */}
-            <div className="flex items-center gap-1" role="list" aria-label="Creator social links">
-              {CREATOR_LINKS.map(({ id, href, icon, ariaLabel, label }) => (
-                <a
-                  key={id}
-                  id={`footer-${id}`}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={ariaLabel}
-                  title={label}
-                  className="inline-flex items-center justify-center w-6 h-6 rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-all duration-150 focus-ring"
-                  role="listitem"
-                >
-                  {icon}
-                </a>
-              ))}
-            </div>
-          </div>
-
-          {/* Right — legal links + copyright */}
-          <div className="flex items-center gap-3 flex-wrap justify-center sm:justify-end">
-            <nav aria-label="Footer legal links">
-              <ul className="flex items-center gap-3" role="list">
-                {FOOTER_LINKS.map(({ href, label }) => (
-                  <li key={href}>
-                    <Link
-                      href={href}
-                      className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-                    >
-                      {label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-            <span className="text-muted-foreground/40 select-none hidden sm:inline">·</span>
-            <p className="text-xs text-muted-foreground/60 font-mono">
-              © {year}
-            </p>
+            ))}
           </div>
         </div>
       </div>
