@@ -12,7 +12,7 @@
  *     r  = correct   (1=true, 0=false)
  *     ts = timestamp (ms, rounded to integer)
  *     l  = latencyMs (ms, rounded to integer)
- *     f  = finger    (FingerCode: "lp", "lr", etc — already compact)
+ *     f  = finger    (FingerCode: "lp", "lr", etc - already compact)
  *     k  = category  (numeric: 0=letter,1=digit,2=punctuation,3=symbol,4=whitespace)
  */
 
