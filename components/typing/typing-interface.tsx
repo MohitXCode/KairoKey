@@ -69,33 +69,80 @@ const PREFETCH_AT_FRACTION = 0.8; // = "line 8 of 10"
 
 // ── Voice narration hook ──────────────────────────────────────
 function useVoiceNarration(text: string, enabled: boolean) {
-  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const utteranceRef   = useRef<SpeechSynthesisUtterance | null>(null);
+  const resumeTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const [supported] = useState(
     typeof window !== "undefined" && "speechSynthesis" in window
   );
-  const [rate, setRate] = useState(0.85);
+  const [rate, setRate] = useState(1.0);
   const [speaking, setSpeaking] = useState(false);
+
+  const clearResume = useCallback(() => {
+    if (resumeTimerRef.current) {
+      clearInterval(resumeTimerRef.current);
+      resumeTimerRef.current = null;
+    }
+  }, []);
+
+  const stop = useCallback(() => {
+    if (!supported) return;
+    window.speechSynthesis.cancel();
+    clearResume();
+    setSpeaking(false);
+  }, [supported, clearResume]);
 
   const speak = useCallback(() => {
     if (!supported || !text) return;
     window.speechSynthesis.cancel();
-    const utt = new SpeechSynthesisUtterance(text);
-    utt.rate = rate;
-    utt.onstart = () => setSpeaking(true);
-    utt.onend = () => setSpeaking(false);
-    utt.onerror = () => setSpeaking(false);
-    utteranceRef.current = utt;
-    window.speechSynthesis.speak(utt);
-  }, [text, rate, supported]);
+    clearResume();
 
-  const stop = useCallback(() => {
-    window.speechSynthesis.cancel();
-    setSpeaking(false);
-  }, []);
+    const startSpeaking = () => {
+      const utt = new SpeechSynthesisUtterance(text);
+      utt.rate = rate;
+      utt.lang = "en-US";
+
+      // Prefer a local English voice for reliability
+      const voices = window.speechSynthesis.getVoices();
+      const enVoice =
+        voices.find(v => v.lang.startsWith("en") && v.localService) ??
+        voices.find(v => v.lang.startsWith("en")) ??
+        voices[0];
+      if (enVoice) utt.voice = enVoice;
+
+      utt.onstart  = () => setSpeaking(true);
+      utt.onend    = () => { setSpeaking(false); clearResume(); };
+      utt.onerror  = () => { setSpeaking(false); clearResume(); };
+      utteranceRef.current = utt;
+      window.speechSynthesis.speak(utt);
+
+      // Chrome bug: speech silently stops after ~15s on long passages.
+      // Workaround: pause + resume every 10 s while speaking.
+      resumeTimerRef.current = setInterval(() => {
+        if (!window.speechSynthesis.speaking) { clearResume(); return; }
+        window.speechSynthesis.pause();
+        window.speechSynthesis.resume();
+      }, 10_000);
+    };
+
+    // Chrome loads voices asynchronously — wait if not ready yet
+    const voices = window.speechSynthesis.getVoices();
+    if (voices.length > 0) {
+      startSpeaking();
+    } else {
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.onvoiceschanged = null;
+        startSpeaking();
+      };
+    }
+  }, [text, rate, supported, clearResume]);
 
   useEffect(() => {
     if (!enabled) stop();
   }, [enabled, stop]);
+
+  // Cleanup on unmount
+  useEffect(() => () => { stop(); }, [stop]);
 
   return { supported, speaking, speak, stop, rate, setRate };
 }
