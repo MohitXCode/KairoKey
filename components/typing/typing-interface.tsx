@@ -1177,17 +1177,17 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         Start typing the passage above. The text will highlight as you type. Press Backspace to correct errors.
       </p>
 
-      {/* ── Space / Enter key hint ─────────────────────────────── */}
+      {/* ── Space / Enter key hint — fixed height, opacity only, no layout shift ── */}
       <div
         className={cn(
-          "flex items-center justify-center gap-2 py-1.5 rounded transition-all duration-200 overflow-hidden",
-          showKeyHint ? "opacity-100 max-h-10" : "opacity-0 max-h-0 py-0"
+          "h-8 flex items-center justify-center gap-2 rounded transition-opacity duration-200",
+          showKeyHint ? "opacity-100" : "opacity-0 pointer-events-none"
         )}
         aria-live="polite"
         aria-atomic
       >
         <kbd
-          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-card shadow-sm font-mono text-xs text-foreground animate-fade-up"
+          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-border bg-card shadow-sm font-mono text-xs text-foreground"
         >
           {needsEnter ? (
             <>
