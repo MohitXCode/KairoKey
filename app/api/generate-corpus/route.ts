@@ -110,14 +110,8 @@ export async function POST(request: NextRequest) {
   const wt = resolveWordTarget(chunkWords, durationSeconds);
   const isStreamingChunk = !!chunkWords;
 
-  // Build cache key — streaming chunks bypass cache for content variety
-  const cacheKey = `${mode}:${language}:${difficulty}:${durationSeconds ?? 0}:${customText?.slice(0, 100) ?? ""}`;
-  if (!isStreamingChunk) {
-    const cached = corpusCache.get(cacheKey);
-    if (cached) {
-      return NextResponse.json({ text: cached, source: "cache" });
-    }
-  }
+  // Every request generates fresh content — no caching so users always see new passages on refresh.
+  // Streaming chunks also always bypass cache for content variety.
 
   // Build AI prompt
   const systemPrompt = SYSTEM_PROMPTS[mode];
@@ -200,20 +194,22 @@ export async function POST(request: NextRequest) {
       `Output the passage only.`;
   }
 
+  // Append a random seed so the AI never repeats the same passage
+  const varietySeed = Math.random().toString(36).slice(2, 8);
+  const seededMessage = `${userMessage} [variety:${varietySeed}]`;
+
   // Call AI — give code snippets more tokens since they have indentation/newlines
   const maxTokens = mode === "code" ? 600 : isStreamingChunk ? Math.round(wt.max * 1.8) : 500;
   const aiResult = await aiChat(
     [
       { role: "system", content: systemPrompt },
-      { role: "user", content: userMessage },
+      { role: "user", content: seededMessage },
     ],
-    { maxTokens, temperature: 0.8 }
+    { maxTokens, temperature: 0.95 }
   );
 
   if (aiResult) {
     const text = aiResult.text;
-    // Only cache single-passage results
-    if (!isStreamingChunk) corpusCache.set(cacheKey, text);
     return NextResponse.json({ text, source: aiResult.provider });
   }
 
