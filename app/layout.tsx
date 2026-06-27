@@ -20,8 +20,8 @@ export const metadata: Metadata = {
     "typing improvement",
     "KairoKey",
   ],
-  authors: [{ name: "KairoKey" }],
-  creator: "KairoKey",
+  authors: [{ name: "mohitxcode", url: "https://mohitxcode.space" }],
+  creator: "mohitxcode",
   openGraph: {
     type: "website",
     locale: "en_US",

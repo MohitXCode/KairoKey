@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { BorderGlow } from "@/components/ui/border-glow";
 import { useScrollReveal } from "@/hooks/use-scroll-reveal";
+import { SiteFooter } from "@/components/ui/site-footer";
 
 /* ─── Stats Marquee data ─────────────────────── */
 const MARQUEE_STATS = [
@@ -465,6 +466,9 @@ export function LandingPage() {
           </div>
         </div>
       </section>
+
+      {/* ─── FOOTER ────────────────────────────── */}
+      <SiteFooter />
     </div>
   );
 }

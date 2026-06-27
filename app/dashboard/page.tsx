@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DashboardClient } from "@/components/dashboard/dashboard-client";
 import { Navbar } from "@/components/ui/navbar";
+import { SiteFooter } from "@/components/ui/site-footer";
 
 export const metadata: Metadata = {
   title: "Dashboard",
@@ -40,6 +41,7 @@ export default async function DashboardPage() {
           userId={user.id}
         />
       </main>
+      <SiteFooter />
     </>
   );
 }
