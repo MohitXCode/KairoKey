@@ -18,7 +18,6 @@ import type { SessionResult } from "@/lib/typing/keystroke-engine";
 import type { TypingMode } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils";
 import { FontPicker, fontNameToCSSFamily, loadGoogleFont } from "@/components/typing/font-picker";
-import { useTypingSounds } from "@/hooks/use-typing-sounds";
 import { AchievementToast } from "@/components/ui/achievement-toast";
 
 interface TypingInterfaceProps {
@@ -440,9 +439,6 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const [showTopicPicker, setShowTopicPicker] = useState(
     mode === "topic" && !topic
   );
-
-  // ── Sound engine ─────────────────────────────────────────────
-  const { preset: soundPreset, cyclePreset: cycleSoundPreset, playSound, presetLabels } = useTypingSounds();
 
   // ── Achievement toasts (PB + streak) ─────────────────────────
   const [pbToast, setPbToast] = useState({ visible: false, wpm: 0, mode: "" });
@@ -1153,16 +1149,6 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
               {voiceEnabled ? "Narrating" : "Read aloud"}
             </button>
           )}
-          {/* ── Sound preset toggle ────────────────────────────────── */}
-          <button
-            onClick={cycleSoundPreset}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors font-mono"
-            aria-label={`Sound: ${presetLabels[soundPreset]} — click to cycle`}
-            title={`Sound: ${presetLabels[soundPreset]}`}
-          >
-            {soundPreset === "silent" ? <VolumeX size={12} /> : <Volume2 size={12} />}
-            {presetLabels[soundPreset]}
-          </button>
           <button
             onClick={handleReset}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
