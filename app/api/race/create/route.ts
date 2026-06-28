@@ -39,12 +39,13 @@ export async function POST(request: NextRequest) {
   let passage = FALLBACK_PASSAGES[Math.floor(Math.random() * FALLBACK_PASSAGES.length)];
   try {
     const prompt = RACE_PASSAGE_PROMPTS[Math.floor(Math.random() * RACE_PASSAGE_PROMPTS.length)];
-    const text = await aiChat([
+    const result = await aiChat([
       { role: "system", content: "You generate short typing practice passages. Output ONLY the passage text, no labels or markdown." },
-      { role: "user", content: prompt },
+      { role: "user",   content: prompt },
     ]);
-    if (text && text.length > 30) {
-      passage = text.replace(/\n+/g, " ").trim();
+    const raw = result?.text;
+    if (raw && raw.length > 30) {
+      passage = raw.replace(/\n+/g, " ").trim();
     }
   } catch { /* use fallback */ }
 

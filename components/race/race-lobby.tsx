@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState, useCallback } from "react";
+import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import { Plus, Zap, Users, Loader2, RefreshCw, LogIn } from "lucide-react";
@@ -16,8 +16,8 @@ interface Room {
 }
 
 export function RaceLobby({ currentUserId }: { currentUserId: string }) {
-  const router  = useRouter();
-  const supabase = createClient();
+  const router   = useRouter();
+  const supabase = useMemo(() => createClient(), []);
 
   const [rooms,    setRooms]    = useState<Room[]>([]);
   const [loading,  setLoading]  = useState(true);
