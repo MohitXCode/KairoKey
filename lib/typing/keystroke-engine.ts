@@ -235,41 +235,25 @@ export class KeystrokeEngine {
   }
 
   /**
-   * Live WPM — industry-standard per-second bucket technique (Monkeytype / TypeRacer style).
+   * Live WPM — industry-standard hybrid technique.
    *
-   * How it works:
-   *  1. Every correct keystroke is recorded into a per-second bucket
-   *     (bucket[n] = chars typed during the nth second of the session).
-   *  2. The live WPM is the smoothed average across the most recent SMOOTH_SECONDS
-   *     buckets that actually contain keystrokes (empty/idle buckets count as 0).
-   *  3. This means:
-   *     - Typing fast → high WPM immediately reflected.
-   *     - Slowing down → WPM drops within 1–3 seconds of slowing.
-   *     - Idle/pause → WPM trends toward 0 within SMOOTH_SECONDS seconds.
-   *     - No jitter from single-keystroke noise (smoothing handles it).
+   * All major typing sites (Monkeytype, TypeRacer, 10FastFingers, etc.) use
+   * the standard formula:
+   *
+   *   Gross WPM = (correctChars / 5) / elapsedMinutes
+   *
+   * This is cumulative: as time grows and chars don't, WPM naturally decreases.
+   * It NEVER shows 0 mid-session (unlike a pure rolling window which zeroes out
+   * the moment you pause to read ahead).
+   *
+   * Additionally, the per-second bucket data is preserved so the result screen
+   * can draw an accurate WPM-over-time graph.
    */
   get currentWPM(): number {
     if (!this.isStarted || this.startTime === 0) return 0;
-
-    /** Number of recent seconds to average — matches Monkeytype's smoothing window */
-    const SMOOTH_SECONDS = 3;
-
-    const now = performance.now();
-    const currentSecond = Math.floor((now - this.startTime) / 1000);
-
-    // Collect the last SMOOTH_SECONDS buckets (including the in-progress current second)
-    let totalChars = 0;
-    const bucketsToSample = Math.min(SMOOTH_SECONDS, currentSecond + 1);
-    for (let i = 0; i < bucketsToSample; i++) {
-      const idx = currentSecond - i;
-      totalChars += this.wpmBuckets[idx] ?? 0;
-    }
-
-    // Effective window: always use the full SMOOTH_SECONDS denominator once
-    // we have enough history; otherwise ramp up (avoids 999 WPM at t=0).
-    const windowSec = Math.max(1, Math.min(SMOOTH_SECONDS, currentSecond + 1));
-    const windowMs = windowSec * 1000;
-    return calcWPM(totalChars, windowMs);
+    const elapsed = performance.now() - this.startTime;
+    // Standard gross WPM: total correct chars / 5 / elapsed minutes
+    return calcWPM(this.correctCharCount, elapsed);
   }
 
   /**
