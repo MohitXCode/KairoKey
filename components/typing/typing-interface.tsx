@@ -783,18 +783,12 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
       if (e.key === "Escape") return;
       e.preventDefault();
 
-      // ── Play sound ───────────────────────────────────────────
-      // Play after handleKeyPress so cursorError is updated first
       const key = e.key === "Enter" ? "\n" : e.key;
       handleKeyPress(key);
-      // We play sound for all printable chars + backspace
-      if (key.length === 1 || key === "Backspace") {
-        playSound(cursorError && key !== "Backspace");
-      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [status, loadState, handleKeyPress, playSound, cursorError]);
+  }, [status, loadState, handleKeyPress]);
 
   useEffect(() => { containerRef.current?.focus(); }, [loadState]);
 
