@@ -10,7 +10,7 @@ import { Users, Activity, Zap, TrendingUp, Target, Clock } from "lucide-react";
 export const metadata: Metadata = { title: "Admin Dashboard | KairoKey" };
 export const dynamic = "force-dynamic";
 
-// ── Stat Card ────────────────────────────────────────────────
+// ── Stat Card ──────────────────────────────────────────────────
 
 function StatCard({
   label,
@@ -27,25 +27,23 @@ function StatCard({
 }) {
   return (
     <div
-      className={`rounded border p-5 flex flex-col gap-3 ${
-        accent
-          ? "border-[#3a3530] bg-[#1a1714]"
-          : "border-[#2a2724] bg-[#141210]"
+      className={`rounded-xl border p-5 flex flex-col gap-3 bg-background ${
+        accent ? "border-primary/20" : "border-border"
       }`}
     >
       <div className="flex items-center justify-between">
-        <span className="text-xs font-mono text-[#6b6560] tracking-widest uppercase">
+        <span className="text-xs font-mono text-muted-foreground tracking-widest uppercase">
           {label}
         </span>
-        <Icon size={14} className="text-[#4a4540]" />
+        <Icon size={14} className="text-muted-foreground/50" />
       </div>
-      <div className="text-3xl font-display text-[#e8e4e0]">{value}</div>
-      {sub && <div className="text-xs text-[#6b6560]">{sub}</div>}
+      <div className="text-3xl font-display text-foreground">{value}</div>
+      {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
     </div>
   );
 }
 
-// ── Bar Chart (CSS) ──────────────────────────────────────────
+// ── Bar Chart (CSS) ────────────────────────────────────────────
 
 function BarChart({
   data,
@@ -57,7 +55,7 @@ function BarChart({
   const max = Math.max(...data.map((d) => d.count), 1);
   return (
     <div className="flex flex-col gap-3">
-      <span className="text-xs font-mono text-[#6b6560] tracking-widest uppercase">
+      <span className="text-xs font-mono text-muted-foreground tracking-widest uppercase">
         {label}
       </span>
       <div className="flex items-end gap-1 h-20">
@@ -69,7 +67,7 @@ function BarChart({
               className="flex-1 flex flex-col items-center gap-1 group"
             >
               <div
-                className="w-full rounded-sm bg-[#2a2724] group-hover:bg-[#4a4540] transition-colors relative"
+                className="w-full rounded-sm bg-muted group-hover:bg-primary/30 transition-colors"
                 style={{ height: `${pct}%` }}
                 title={`${d.date}: ${d.count}`}
               />
@@ -77,7 +75,7 @@ function BarChart({
           );
         })}
       </div>
-      <div className="flex justify-between text-[10px] font-mono text-[#4a4540]">
+      <div className="flex justify-between text-[10px] font-mono text-muted-foreground/60">
         <span>{data[0]?.date.slice(5)}</span>
         <span>{data[data.length - 1]?.date.slice(5)}</span>
       </div>
@@ -85,7 +83,7 @@ function BarChart({
   );
 }
 
-// ── Mode Breakdown ───────────────────────────────────────────
+// ── Mode Breakdown ─────────────────────────────────────────────
 
 function ModeBar({
   data,
@@ -96,30 +94,30 @@ function ModeBar({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <span className="text-xs font-mono text-[#6b6560] tracking-widest uppercase">
+      <span className="text-xs font-mono text-muted-foreground tracking-widest uppercase">
         Mode Distribution
       </span>
       {data.slice(0, 8).map((m) => {
-        const pct = total > 0 ? ((m.count / total) * 100).toFixed(1) : "0";
+        const pct   = total > 0 ? ((m.count / total) * 100).toFixed(1) : "0";
         const width = total > 0 ? (m.count / total) * 100 : 0;
         return (
           <div key={m.mode} className="flex flex-col gap-1">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-mono text-[#9a948e] capitalize">
+              <span className="text-xs font-mono text-foreground capitalize">
                 {m.mode}
               </span>
               <div className="flex items-center gap-3">
-                <span className="text-xs font-mono text-[#6b6560]">
+                <span className="text-xs font-mono text-muted-foreground">
                   {m.avg_wpm} wpm avg
                 </span>
-                <span className="text-xs font-mono text-[#4a4540] w-12 text-right">
+                <span className="text-xs font-mono text-muted-foreground/60 w-12 text-right">
                   {pct}%
                 </span>
               </div>
             </div>
-            <div className="h-1.5 w-full bg-[#1e1b18] rounded-full overflow-hidden">
+            <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
               <div
-                className="h-full bg-[#4a4540] rounded-full transition-all"
+                className="h-full bg-primary/50 rounded-full transition-all"
                 style={{ width: `${width}%` }}
               />
             </div>
@@ -130,7 +128,7 @@ function ModeBar({
   );
 }
 
-// ── Page ─────────────────────────────────────────────────────
+// ── Page ───────────────────────────────────────────────────────
 
 export default async function AdminDashboardPage() {
   const [stats, signups, sessions, modes] = await Promise.all([
@@ -146,8 +144,8 @@ export default async function AdminDashboardPage() {
     <div className="p-8 max-w-6xl">
       {/* Header */}
       <div className="mb-8">
-        <h1 className="text-2xl font-display text-[#e8e4e0] mb-1">Dashboard</h1>
-        <p className="text-sm text-[#6b6560] font-mono">
+        <h1 className="text-2xl font-display text-foreground mb-1">Dashboard</h1>
+        <p className="text-sm text-muted-foreground font-mono">
           Platform overview · real-time data
         </p>
       </div>
@@ -195,16 +193,16 @@ export default async function AdminDashboardPage() {
 
       {/* Charts */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
-        <div className="border border-[#2a2724] bg-[#141210] rounded p-5">
+        <div className="border border-border bg-background rounded-xl p-5">
           <BarChart data={signups} label="Signups — last 14 days" />
         </div>
-        <div className="border border-[#2a2724] bg-[#141210] rounded p-5">
+        <div className="border border-border bg-background rounded-xl p-5">
           <BarChart data={sessions} label="Sessions — last 14 days" />
         </div>
       </div>
 
       {/* Mode Breakdown */}
-      <div className="border border-[#2a2724] bg-[#141210] rounded p-5 mb-8">
+      <div className="border border-border bg-background rounded-xl p-5 mb-8">
         <ModeBar data={modes} total={totalModeSessions} />
       </div>
 
@@ -212,13 +210,13 @@ export default async function AdminDashboardPage() {
       <div className="flex items-center gap-4">
         <a
           href="/admin/users"
-          className="text-xs font-mono text-[#6b6560] hover:text-[#e8e4e0] underline transition-colors"
+          className="text-xs font-mono text-muted-foreground hover:text-foreground underline transition-colors"
         >
           → Manage users
         </a>
         <a
           href="/admin/sessions"
-          className="text-xs font-mono text-[#6b6560] hover:text-[#e8e4e0] underline transition-colors"
+          className="text-xs font-mono text-muted-foreground hover:text-foreground underline transition-colors"
         >
           → View all sessions
         </a>
