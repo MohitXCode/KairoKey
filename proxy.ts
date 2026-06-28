@@ -60,7 +60,16 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   // ── Route protection ─────────────────────────────────────
-  const protectedRoutes = ["/dashboard", "/settings", "/onboarding"];
+  const protectedRoutes = [
+    "/dashboard",
+    "/settings",
+    "/onboarding",
+    "/race",
+    "/games",
+    "/learn",
+    "/leaderboard",
+    "/path",
+  ];
   const authRoutes = ["/login", "/signup"];
   // Admin routes handle their own session-cookie auth — skip Supabase checks for them
   const isAdminRoute = pathname.startsWith("/admin");
@@ -72,7 +81,7 @@ export async function proxy(request: NextRequest) {
   ) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("redirect", pathname);
+    loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
   }
 

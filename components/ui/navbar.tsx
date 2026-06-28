@@ -2,15 +2,20 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Menu, X, Keyboard, User, User2, LayoutDashboard, Settings, LogOut } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { Menu, X, Keyboard, User, User2, LayoutDashboard, Settings, LogOut, Lock } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/utils";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { createClient } from "@/lib/supabase/client";
 
-const NAV_LINKS = [
-  { href: "/test",        label: "Practice" },
+// Links visible to everyone (no auth required)
+const PUBLIC_LINKS = [
+  { href: "/test", label: "Practice" },
+] as const;
+
+// Links that require authentication — shown but locked for guests
+const AUTH_LINKS = [
   { href: "/race",        label: "Race" },
   { href: "/games",       label: "Games" },
   { href: "/learn",       label: "Learn" },
@@ -19,9 +24,11 @@ const NAV_LINKS = [
 ] as const;
 
 export function Navbar() {
-  const pathname = usePathname();
-  const [scrolled, setScrolled] = React.useState(false);
+  const pathname    = usePathname();
+  const router      = useRouter();
+  const [scrolled, setScrolled]     = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [authed, setAuthed]         = React.useState<boolean | null>(null); // null = loading
 
   React.useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -29,9 +36,28 @@ export function Navbar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  React.useEffect(() => { setMobileOpen(false); }, [pathname]);
+
+  // Check auth state via /api/me (already cached by most pages)
   React.useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
+    fetch("/api/me")
+      .then(r => r.json())
+      .then(({ email }: { email: string | null }) => setAuthed(!!email))
+      .catch(() => setAuthed(false));
+  }, []);
+
+  const handleAuthLink = (e: React.MouseEvent, href: string) => {
+    if (!authed) {
+      e.preventDefault();
+      router.push(`/login?next=${encodeURIComponent(href)}`);
+      return;
+    }
+    // Force hard reload when clicking current page
+    if (pathname === href || pathname.startsWith(href + "/")) {
+      e.preventDefault();
+      window.location.href = href;
+    }
+  };
 
   return (
     <header
@@ -63,20 +89,20 @@ export function Navbar() {
 
           {/* Desktop nav */}
           <ul className="hidden md:flex items-center gap-1" role="list">
-            {NAV_LINKS.map(({ href, label }) => (
+            {/* Public links */}
+            {PUBLIC_LINKS.map(({ href, label }) => (
               <li key={href}>
                 <Link
                   href={href}
                   onClick={(e) => {
-                    // Force a hard reload when clicking the same page (e.g. Practice while results are showing)
-                    if (pathname === href.split("?")[0] || pathname.startsWith(href.split("?")[0] + "/")) {
+                    if (pathname === href || pathname.startsWith(href + "/")) {
                       e.preventDefault();
                       window.location.href = href;
                     }
                   }}
                   className={cn(
                     "px-3 py-1.5 rounded text-sm font-medium transition-colors duration-150 focus-ring",
-                    pathname === href || pathname.startsWith(href.split("?")[0] + "/")
+                    pathname === href || pathname.startsWith(href + "/")
                       ? "text-foreground bg-accent"
                       : "text-muted-foreground hover:text-foreground hover:bg-accent"
                   )}
@@ -85,12 +111,39 @@ export function Navbar() {
                 </Link>
               </li>
             ))}
+
+            {/* Auth-gated links */}
+            {AUTH_LINKS.map(({ href, label }) => {
+              const isActive  = pathname === href || pathname.startsWith(href + "/");
+              const isLocked  = authed === false; // locked only when confirmed not authed
+
+              return (
+                <li key={href}>
+                  <a
+                    href={href}
+                    onClick={(e) => handleAuthLink(e, href)}
+                    title={isLocked ? "Sign in to access" : undefined}
+                    className={cn(
+                      "relative inline-flex items-center gap-1 px-3 py-1.5 rounded text-sm font-medium transition-colors duration-150 focus-ring select-none",
+                      isActive
+                        ? "text-foreground bg-accent"
+                        : isLocked
+                          ? "text-muted-foreground/40 cursor-pointer hover:text-muted-foreground/60"
+                          : "text-muted-foreground hover:text-foreground hover:bg-accent"
+                    )}
+                  >
+                    {isLocked && <Lock size={10} className="opacity-50" />}
+                    {label}
+                  </a>
+                </li>
+              );
+            })}
           </ul>
 
           {/* Right side */}
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <UserMenu />
+            <UserMenu onAuthChange={setAuthed} />
 
             {/* Mobile toggle */}
             <button
@@ -115,27 +168,51 @@ export function Navbar() {
           aria-hidden={!mobileOpen}
         >
           <ul className="flex flex-col gap-1 pt-2 border-t border-border" role="list">
-            {NAV_LINKS.map(({ href, label }) => (
+            {/* Public links */}
+            {PUBLIC_LINKS.map(({ href, label }) => (
               <li key={href}>
                 <Link
                   href={href}
                   onClick={(e) => {
-                    if (pathname === href.split("?")[0] || pathname.startsWith(href.split("?")[0] + "/")) {
+                    if (pathname === href || pathname.startsWith(href + "/")) {
                       e.preventDefault();
                       window.location.href = href;
                     }
                   }}
                   className={cn(
                     "flex items-center px-3 py-2.5 rounded text-sm font-medium transition-colors",
-                    pathname === href
-                      ? "text-foreground bg-accent"
-                      : "text-muted-foreground hover:text-foreground hover:bg-accent"
+                    pathname === href ? "text-foreground bg-accent" : "text-muted-foreground hover:text-foreground hover:bg-accent"
                   )}
                 >
                   {label}
                 </Link>
               </li>
             ))}
+
+            {/* Auth-gated mobile links */}
+            {AUTH_LINKS.map(({ href, label }) => {
+              const isLocked = authed === false;
+              return (
+                <li key={href}>
+                  <a
+                    href={href}
+                    onClick={(e) => handleAuthLink(e, href)}
+                    className={cn(
+                      "flex items-center gap-2 px-3 py-2.5 rounded text-sm font-medium transition-colors",
+                      isLocked
+                        ? "text-muted-foreground/40 cursor-pointer"
+                        : pathname === href
+                          ? "text-foreground bg-accent"
+                          : "text-muted-foreground hover:text-foreground hover:bg-accent"
+                    )}
+                  >
+                    {isLocked && <Lock size={11} className="opacity-40" />}
+                    {label}
+                    {isLocked && <span className="ml-auto text-[10px] font-mono opacity-40">Sign in</span>}
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         </div>
       </div>
@@ -143,11 +220,11 @@ export function Navbar() {
   );
 }
 
-// ── User avatar + dropdown ────────────────────────────────────────────────────
-function UserMenu() {
-  const [email, setEmail] = React.useState<string | null>(null);
+// ── User avatar + dropdown ─────────────────────────────────────────────────
+function UserMenu({ onAuthChange }: { onAuthChange: (v: boolean) => void }) {
+  const [email, setEmail]             = React.useState<string | null>(null);
   const [displayName, setDisplayName] = React.useState<string | null>(null);
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpen]               = React.useState(false);
 
   React.useEffect(() => {
     fetch("/api/me")
@@ -155,9 +232,10 @@ function UserMenu() {
       .then(({ email: e, displayName: dn }: { email: string | null; displayName: string | null }) => {
         setEmail(e);
         setDisplayName(dn);
+        onAuthChange(!!e);
       })
-      .catch(() => setEmail(null));
-  }, []);
+      .catch(() => { setEmail(null); onAuthChange(false); });
+  }, [onAuthChange]);
 
   const initial = email ? email[0].toUpperCase() : null;
 
