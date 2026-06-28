@@ -177,52 +177,54 @@ function drawNavLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
   ctx.restore();
 }
 
-function drawStamp(ctx: CanvasRenderingContext2D, cx: number, cy: number, accent: string) {
-  const r = 60;
+async function drawStamp(
+  ctx: CanvasRenderingContext2D,
+  cx: number, cy: number, accent: string
+) {
+  const SIZE = 140; // drawn size on canvas (px)
 
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = accent + "08";
-  ctx.fill();
+  try {
+    // Load the real KairoKey seal PNG
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      i.onload  = () => resolve(i);
+      i.onerror = reject;
+      i.src = "/stamp.png";
+    });
 
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.strokeStyle = accent + "70";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, r - 11, 0, Math.PI * 2);
-  ctx.strokeStyle = accent + "40";
-  ctx.lineWidth = 1;
-  ctx.setLineDash([2, 4]);
-  ctx.stroke();
-  ctx.setLineDash([]);
-
-  const arcText = "· KAIROKEY · CERTIFIED · KAIROKEY ·";
-  const arcR = r - 5;
-  ctx.font = "bold 8px monospace";
-  ctx.fillStyle = accent + "80";
-  ctx.textAlign = "left";
-  arcText.split("").forEach((char, i) => {
-    const angle = (i / arcText.length) * Math.PI * 2 - Math.PI / 2;
     ctx.save();
-    ctx.translate(cx + arcR * Math.cos(angle), cy + arcR * Math.sin(angle));
-    ctx.rotate(angle + Math.PI / 2);
-    ctx.fillText(char, 0, 0);
-    ctx.restore();
-  });
 
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.font = "22px serif";
-  ctx.fillStyle = accent;
-  ctx.fillText("★", cx, cy - 9);
-  ctx.font = "bold 11px monospace";
-  ctx.fillStyle = accent;
-  ctx.fillText(new Date().getFullYear().toString(), cx, cy + 11);
-  ctx.textBaseline = "alphabetic";
+    // Tint the stamp with the tier accent color via multiply compositing
+    ctx.globalAlpha = 0.75;
+    ctx.drawImage(img, cx - SIZE / 2, cy - SIZE / 2, SIZE, SIZE);
+
+    // Overlay a color tint so stamp colour matches tier
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(cx, cy, SIZE / 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  } catch {
+    // Fallback: minimal drawn stamp if image fails to load
+    const r = 60;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = accent + "70";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.font = "bold 11px monospace";
+    ctx.fillStyle = accent;
+    ctx.fillText("KairoKey", cx, cy - 8);
+    ctx.fillText("CERTIFIED", cx, cy + 8);
+    ctx.textBaseline = "alphabetic";
+  }
 }
+
 
 function drawSignature(ctx: CanvasRenderingContext2D, x: number, baseY: number) {
   ctx.font = "italic 18px 'Instrument Serif', Georgia, serif";
@@ -391,7 +393,8 @@ export function CertificateCard({
       drawSignature(ctx, 72, 640);
 
       // ── Stamp ──────────────────────────────────────────────────
-      drawStamp(ctx, W - 120, 632, accent);
+      await drawStamp(ctx, W - 120, 632, accent);
+
 
       // ── Footer ────────────────────────────────────────────────────
       ctx.font = "10px 'JetBrains Mono', monospace";
