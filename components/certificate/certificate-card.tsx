@@ -181,10 +181,9 @@ async function drawStamp(
   ctx: CanvasRenderingContext2D,
   cx: number, cy: number, accent: string
 ) {
-  const SIZE = 140; // drawn size on canvas (px)
+  const SIZE = 90; // smaller, cleaner
 
   try {
-    // Load the real KairoKey seal PNG
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const i = new Image();
       i.onload  = () => resolve(i);
@@ -192,39 +191,51 @@ async function drawStamp(
       i.src = "/stamp.png";
     });
 
+    // ── Remove background via pixel stripping ───────────────────────
+    // Draw original to an offscreen canvas so we can manipulate pixels
+    const off = document.createElement("canvas");
+    off.width = off.height = 400; // stamp image is 400x400
+    const offCtx = off.getContext("2d")!;
+    offCtx.drawImage(img, 0, 0, 400, 400);
+
+    const imgData = offCtx.getImageData(0, 0, 400, 400);
+    const px = imgData.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const brightness = (px[i] + px[i + 1] + px[i + 2]) / 3;
+      // Strip white/very light pixels (background)
+      if (brightness > 210) {
+        px[i + 3] = 0; // fully transparent
+      } else if (brightness > 160) {
+        // Partially transparent for anti-alias edge pixels
+        px[i + 3] = Math.round(((210 - brightness) / 50) * px[i + 3]);
+      }
+    }
+    offCtx.putImageData(imgData, 0, 0);
+    // ────────────────────────────────────────────────────
+
     ctx.save();
-
-    // Tint the stamp with the tier accent color via multiply compositing
-    ctx.globalAlpha = 0.75;
-    ctx.drawImage(img, cx - SIZE / 2, cy - SIZE / 2, SIZE, SIZE);
-
-    // Overlay a color tint so stamp colour matches tier
-    ctx.globalCompositeOperation = "multiply";
-    ctx.fillStyle = accent;
-    ctx.beginPath();
-    ctx.arc(cx, cy, SIZE / 2, 0, Math.PI * 2);
-    ctx.fill();
-
+    ctx.globalAlpha = 0.85;
+    ctx.drawImage(off, cx - SIZE / 2, cy - SIZE / 2, SIZE, SIZE);
     ctx.restore();
   } catch {
-    // Fallback: minimal drawn stamp if image fails to load
-    const r = 60;
+    // Fallback: clean drawn stamp
+    const r = 44;
+    ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.strokeStyle = accent + "70";
     ctx.lineWidth = 1.5;
     ctx.stroke();
-
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = "bold 11px monospace";
+    ctx.font = "bold 9px monospace";
     ctx.fillStyle = accent;
-    ctx.fillText("KairoKey", cx, cy - 8);
-    ctx.fillText("CERTIFIED", cx, cy + 8);
+    ctx.fillText("KAIROKEY", cx, cy - 7);
+    ctx.fillText("CERTIFIED", cx, cy + 7);
     ctx.textBaseline = "alphabetic";
+    ctx.restore();
   }
 }
-
 
 function drawSignature(ctx: CanvasRenderingContext2D, x: number, baseY: number) {
   ctx.font = "italic 18px 'Instrument Serif', Georgia, serif";
@@ -389,11 +400,20 @@ export function CertificateCard({
       const sW = (W - 120) / stats.length;
       stats.forEach((s, i) => ctx.fillText(s, 60 + sW * i + sW / 2, 554));
 
-      // ── Signature ──────────────────────────────────────────────
-      drawSignature(ctx, 72, 640);
+      // ── Signature + Date of Issue ─────────────────────────────────
+      drawSignature(ctx, 72, 620);
+      // Date of issue (right of signature area)
+      ctx.textAlign = "left";
+      ctx.font = "10px 'JetBrains Mono', monospace";
+      ctx.fillStyle = T.subtle;
+      ctx.fillText("Date of Issue", 72, 650);
+      ctx.font = "bold 11px 'JetBrains Mono', monospace";
+      ctx.fillStyle = T.muted;
+      ctx.fillText(today, 72, 664);
+      ctx.textAlign = "center";
 
-      // ── Stamp ──────────────────────────────────────────────────
-      await drawStamp(ctx, W - 120, 632, accent);
+      // ── Stamp (smaller, bg-stripped) ───────────────────────────────
+      await drawStamp(ctx, W - 105, 640, accent);
 
 
       // ── Footer ────────────────────────────────────────────────────
@@ -558,21 +578,24 @@ export function CertificateCard({
           {/* Divider */}
           <div className="w-full h-px" style={{ background: "#d8d4ce" }} />
 
-          {/* Stats */}
+          {/* Stats — streak + sessions only (date is shown as Date of Issue below) */}
           <div className="flex items-center gap-6 font-mono text-[10px]" style={{ color: T.dimmed }}>
             <span>🔥 {longestStreak}-day best streak</span>
             <span>📋 {totalSessions} sessions</span>
-            <span>📅 {today}</span>
           </div>
 
-          <div className="flex flex-col items-center gap-0.5">
-            <p className="font-mono text-[9px]" style={{ color: T.dimmed }}>
-              kairokey.space
-            </p>
-            <p className="font-mono text-[8px] tracking-wider" style={{ color: T.dimmed }}>
-              {certId}
-            </p>
+          {/* Bottom row: Date of Issue (left) + cert ID (right) */}
+          <div className="w-full flex items-start justify-between gap-4">
+            <div className="flex flex-col gap-0.5 text-left">
+              <p className="font-mono text-[9px]" style={{ color: T.subtle }}>Date of Issue</p>
+              <p className="font-mono font-bold text-[10px]" style={{ color: T.muted }}>{today}</p>
+            </div>
+            <div className="flex flex-col items-end gap-0.5">
+              <p className="font-mono text-[9px]" style={{ color: T.dimmed }}>kairokey.space</p>
+              <p className="font-mono text-[8px] tracking-wider" style={{ color: T.dimmed }}>{certId}</p>
+            </div>
           </div>
+
 
         </div>
       </div>
