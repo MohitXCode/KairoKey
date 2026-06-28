@@ -2,6 +2,23 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 
 export async function proxy(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  // ── Maintenance mode ─────────────────────────────────────
+  // Set MAINTENANCE_MODE=true in .env.local (or Vercel env vars) to activate.
+  // Exempt: /maintenance itself, /admin (so you can still manage the site),
+  // and all Next.js static asset paths.
+  const maintenanceMode = process.env.MAINTENANCE_MODE === "true";
+  const isMaintenancePage = pathname === "/maintenance";
+  const isStaticAsset = pathname.startsWith("/_next") || pathname.startsWith("/favicon") || pathname.startsWith("/icons") || pathname.startsWith("/manifest");
+  const isAdminRoute2 = pathname.startsWith("/admin");
+
+  if (maintenanceMode && !isMaintenancePage && !isStaticAsset && !isAdminRoute2) {
+    const maintenanceUrl = request.nextUrl.clone();
+    maintenanceUrl.pathname = "/maintenance";
+    return NextResponse.redirect(maintenanceUrl);
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   });
@@ -41,7 +58,6 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   // ── Route protection ─────────────────────────────────────
-  const { pathname } = request.nextUrl;
   const protectedRoutes = ["/dashboard", "/settings", "/onboarding"];
   const authRoutes = ["/login", "/signup"];
   // Admin routes handle their own session-cookie auth — skip Supabase checks for them
