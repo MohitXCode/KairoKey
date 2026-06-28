@@ -87,22 +87,58 @@ function wrapText(
 
 function drawKeyLogo(
   ctx: CanvasRenderingContext2D,
-  cx: number, cy: number, accentColor: string
+  cx: number, cy: number
 ) {
-  // Key body
-  const kw = 52, kh = 40, kr = 9;
-  rrect(ctx, cx - kw / 2, cy - kh / 2, kw, kh, kr);
-  ctx.fillStyle = accentColor;
+  // ── Exactly replicates the navbar logo ─────────────────────
+  // Dark square background (matches bg-primary in navbar)
+  const boxSize = 46;
+  const br = 6;
+  rrect(ctx, cx - boxSize / 2, cy - boxSize / 2, boxSize, boxSize, br);
+  ctx.fillStyle = "#18181b"; // zinc-900 / bg-primary dark
   ctx.fill();
+  ctx.strokeStyle = "#3f3f46"; // border-border
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
 
-  // Keyboard rows (3 small rectangles)
-  ctx.fillStyle = "rgba(255,255,255,0.9)";
-  [[cx - 12, cy - 10, 24, 4], [cx - 14, cy - 3, 28, 4], [cx - 10, cy + 4, 20, 4]].forEach(
-    ([rx, ry, rw, rh]) => {
-      rrect(ctx, rx, ry, rw, rh, 1);
-      ctx.fill();
-    }
-  );
+  // ── Lucide Keyboard icon (24×24 viewbox → scaled to ~22px) ──
+  // Source: lucide.dev/icons/keyboard
+  // Viewbox: 0 0 24 24  →  scale to fit inside the 46px box
+  const scale = 22 / 24;
+  const ox = cx - 11; // left offset
+  const oy = cy - 11; // top offset
+
+  ctx.save();
+  ctx.translate(ox, oy);
+  ctx.scale(scale, scale);
+  ctx.strokeStyle = "#ffffff";
+  ctx.fillStyle   = "none";
+  ctx.lineWidth   = 2 / scale;
+  ctx.lineCap     = "round";
+  ctx.lineJoin    = "round";
+
+  // Keyboard body
+  ctx.beginPath();
+  ctx.roundRect(2, 4, 20, 16, 2);
+  ctx.stroke();
+
+  // Key dots — top row
+  const dots = [[8, 8], [12, 8], [16, 8], [8, 12], [12, 12], [16, 12]];
+  dots.forEach(([dx, dy]) => {
+    ctx.beginPath();
+    ctx.arc(dx, dy, 0.7, 0, Math.PI * 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fill();
+  });
+
+  // Spacebar
+  ctx.beginPath();
+  ctx.moveTo(8, 16);
+  ctx.lineTo(16, 16);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 2 / scale;
+  ctx.stroke();
+
+  ctx.restore();
 }
 
 function drawStamp(
@@ -242,15 +278,24 @@ export function CertificateCard({
       });
 
       // ── Logo ────────────────────────────────────────────────────
-      drawKeyLogo(ctx, W / 2, 82, color);
-
-      // ── KAIROKEY wordmark ────────────────────────────────────────
-      ctx.font = "bold 13px monospace";
-      ctx.fillStyle = color;
+      // Draw centered: icon box + "KairoKey" text
+      // Measure text first to compute group width
+      // ── Logo: icon box + "KairoKey" text — centered as a group ──
+      ctx.font = "bold 20px sans-serif";
+      const logoTxtW   = ctx.measureText("KairoKey").width;
+      const iconSize   = 46;
+      const logoGap    = 12;
+      const logoTotalW = iconSize + logoGap + logoTxtW;
+      const logoLeft   = W / 2 - logoTotalW / 2;
+      // Draw the dark icon box centered on its own midpoint
+      drawKeyLogo(ctx, logoLeft + iconSize / 2, 82);
+      // Draw "KairoKey" text to the right of the icon
+      ctx.font = "bold 20px sans-serif";
+      ctx.fillStyle = "#18181b";
+      ctx.textAlign = "left";
+      ctx.fillText("KairoKey", logoLeft + iconSize + logoGap, 82 + 7);
       ctx.textAlign = "center";
-      ctx.letterSpacing = "4px";
-      ctx.fillText("KAIROKEY", W / 2, 122);
-      ctx.letterSpacing = "0px";
+
 
       // ── Decorative title line ────────────────────────────────────
       ctx.font = "bold 22px serif";
@@ -401,25 +446,23 @@ export function CertificateCard({
         ))}
 
         <div className="flex flex-col items-center justify-center h-full gap-1.5 px-10 text-center py-6">
-          {/* Logo + wordmark */}
-          <div className="flex items-center gap-2 mb-1">
-            <div
-              className="w-9 h-7 rounded-lg flex items-center justify-center"
-              style={{ background: previewColor }}
-            >
-              <svg width="22" height="16" viewBox="0 0 22 16" fill="none">
-                <rect x="1" y="1" width="4" height="3" rx="0.5" fill="white" opacity="0.9"/>
-                <rect x="6" y="1" width="4" height="3" rx="0.5" fill="white" opacity="0.9"/>
-                <rect x="11" y="1" width="4" height="3" rx="0.5" fill="white" opacity="0.9"/>
-                <rect x="16" y="1" width="5" height="3" rx="0.5" fill="white" opacity="0.9"/>
-                <rect x="1" y="6" width="3" height="3" rx="0.5" fill="white" opacity="0.9"/>
-                <rect x="5" y="6" width="12" height="3" rx="0.5" fill="white" opacity="0.9"/>
-                <rect x="18" y="6" width="3" height="3" rx="0.5" fill="white" opacity="0.9"/>
-                <rect x="3" y="11" width="16" height="4" rx="0.5" fill="white" opacity="0.9"/>
+          {/* Logo — exact navbar replica */}
+          <div className="flex items-center gap-2.5 mb-1">
+            <div className="w-7 h-7 rounded-sm border border-[#3f3f46] flex items-center justify-center bg-[#18181b]">
+              {/* Lucide Keyboard icon — exact paths from lucide.dev/icons/keyboard */}
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="2" y="4" width="20" height="16" rx="2"/>
+                <circle cx="8"  cy="8"  r="0.5" fill="white" stroke="none"/>
+                <circle cx="12" cy="8"  r="0.5" fill="white" stroke="none"/>
+                <circle cx="16" cy="8"  r="0.5" fill="white" stroke="none"/>
+                <circle cx="8"  cy="12" r="0.5" fill="white" stroke="none"/>
+                <circle cx="12" cy="12" r="0.5" fill="white" stroke="none"/>
+                <circle cx="16" cy="12" r="0.5" fill="white" stroke="none"/>
+                <line x1="8" y1="16" x2="16" y2="16"/>
               </svg>
             </div>
-            <span className="font-mono text-xs font-bold tracking-[0.3em]" style={{ color: previewColor }}>
-              KAIROKEY
+            <span className="font-display text-lg tracking-tight text-[#18181b]">
+              KairoKey
             </span>
           </div>
 
