@@ -5,7 +5,7 @@ import { minifyKeystrokeLog } from "@/lib/typing/keystroke-codec";
 import { isSessionDuplicate } from "@/lib/redis-cache";
 
 const sessionSchema = z.object({
-  mode: z.enum(["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose"]),
+  mode: z.enum(["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose", "quote"]),
   persona: z.enum(["coder", "college", "school"]).optional().default("coder"),
   wpm: z.number().min(0).max(500),
   accuracy: z.number().min(0).max(100),

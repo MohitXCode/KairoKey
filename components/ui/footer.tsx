@@ -27,10 +27,12 @@ const CREATOR_LINKS = [
 
 /* ─── Link groups ───────────────────────────────────────────────── */
 const PRODUCT_LINKS = [
-  { href: "/test",              label: "Practice" },
+  { href: "/test",               label: "Practice" },
   { href: "/test?mode=interview", label: "Interview Sim" },
-  { href: "/dashboard",         label: "Dashboard" },
-  { href: "/about",             label: "About" },
+  { href: "/test?mode=quote",    label: "Quote Mode" },
+  { href: "/leaderboard",        label: "Leaderboard" },
+  { href: "/dashboard",          label: "Dashboard" },
+  { href: "/about",              label: "About" },
 ];
 
 const ACCOUNT_LINKS = [

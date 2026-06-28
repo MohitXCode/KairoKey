@@ -20,7 +20,8 @@ export type TypingMode =
   | "custom"
   | "topic"
   | "interview"
-  | "compose";
+  | "compose"
+  | "quote";
 
 export type KeystrokeCategory =
   | "letter"

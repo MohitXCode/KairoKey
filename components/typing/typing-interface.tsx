@@ -330,7 +330,17 @@ async function fetchChunk(
   isFirstChunk: boolean,
   difficulty: Difficulty = "intermediate",
   subCategory?: string,
-): Promise<{ text: string; offline?: boolean }> {
+): Promise<{ text: string; offline?: boolean; quoteAttribution?: { author: string; source?: string | null } }> {
+  // ── Quote mode ───────────────────────────────────────────
+  if (typingMode === "quote") {
+    const res = await fetch("/api/quote-corpus");
+    if (!res.ok) throw new Error("Quote fetch failed");
+    const data = await res.json() as { text: string; author: string; source?: string | null };
+    return {
+      text: data.text,
+      quoteAttribution: { author: data.author, source: data.source },
+    };
+  }
   if (typingMode === "topic" && topic) {
     const res = await fetch("/api/topic-corpus", {
       method: "POST",
@@ -444,6 +454,9 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const [pbToast, setPbToast] = useState({ visible: false, wpm: 0, mode: "" });
   const [streakToast, setStreakToast] = useState({ visible: false, streak: 0 });
 
+  // ── Quote attribution ──────────────────────────────────────────
+  const [quoteAttribution, setQuoteAttribution] = useState<{ author: string; source?: string | null } | null>(null);
+
   // ── Voice ────────────────────────────────────────────────────
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -524,7 +537,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const typingMode = (
-    ["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose"].includes(mode)
+    ["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose", "quote"].includes(mode)
       ? mode
       : "code"
   ) as TypingMode;
@@ -570,11 +583,13 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
 
     try {
       const subCat = typingMode === "code" && codeSubCategory !== "random" ? codeSubCategory : undefined;
-      const { text, offline } = await fetchChunk(typingMode, activeTopic || undefined, codeLang, timeLimit, true, difficulty, subCat);
+      const { text, offline, quoteAttribution } = await fetchChunk(typingMode, activeTopic || undefined, codeLang, timeLimit, true, difficulty, subCat);
       // Same sanitizer as appendChunk — code keeps newlines, prose collapses them
+      // Quote mode: always clean as prose (single-line)
       const clean = typingMode === "code" ? cleanCodeText(text) : cleanPassageText(text);
       setPassage(clean);
       if (offline) setIsOffline(true);
+      if (quoteAttribution) setQuoteAttribution(quoteAttribution);
       chunkCountRef.current = 1;
       setLoadState("ready");
     } catch {
@@ -873,7 +888,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const MODE_LABELS: Partial<Record<TypingMode, string>> = {
     code: "Code", academic: "Academic", casual: "Casual",
     syntax: "Syntax", custom: "Custom", topic: "Topic Research",
-    interview: "Interview Sim", compose: "Compose",
+    interview: "Interview Sim", compose: "Compose", quote: "Quotes",
   };
 
   const timerColor =
@@ -1456,6 +1471,18 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
             ))}
           </ul>
         </div>
+      )}
+
+      {/* ── Quote attribution ─────────────────────────────────── */}
+      {typingMode === "quote" && quoteAttribution && status !== "completed" && (
+        <p className="text-sm text-muted-foreground italic text-center font-serif">
+          — {quoteAttribution.author}
+          {quoteAttribution.source && (
+            <span className="not-italic text-xs ml-1 opacity-60">
+              · {quoteAttribution.source}
+            </span>
+          )}
+        </p>
       )}
 
       {/* ── Achievement toasts ────────────────────────────────── */}

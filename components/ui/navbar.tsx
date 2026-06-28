@@ -10,8 +10,9 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { createClient } from "@/lib/supabase/client";
 
 const NAV_LINKS = [
-  { href: "/test", label: "Practice" },
-  { href: "/dashboard", label: "Dashboard" },
+  { href: "/test",        label: "Practice" },
+  { href: "/leaderboard", label: "Leaderboard" },
+  { href: "/dashboard",   label: "Dashboard" },
 ] as const;
 
 export function Navbar() {

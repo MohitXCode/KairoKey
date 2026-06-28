@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/lib/supabase/types";
+import { AchievementsPanel } from "@/components/dashboard/achievements-panel";
 
 type TypingSession = Database["public"]["Tables"]["typing_sessions"]["Row"];
 type Profile = Database["public"]["Tables"]["profiles"]["Row"];
@@ -516,6 +517,9 @@ export function DashboardClient({ profile, sessions, userId, activityDates }: Da
           </div>
         </div>
       )}
+
+      {/* ── Achievements ────────────────────────────────────────── */}
+      <AchievementsPanel sessions={sessions} profile={profile} />
 
       {/* Settings link */}
       <div className="border-t border-border pt-6 flex items-center justify-between">
