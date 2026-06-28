@@ -959,16 +959,17 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
 
             {/* 🌐 LANGUAGE dropdown — code mode only */}
             {typingMode === "code" && (
-              <Tip label="Programming language for code generation">
               <Select.Root value={codeLang} onValueChange={setCodeLang}>
-                <Select.Trigger
-                  className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-mono text-foreground bg-background hover:border-foreground/40 transition-colors focus:outline-none focus:ring-1 focus:ring-ring data-[state=open]:border-foreground/60 min-w-[100px]"
-                  aria-label="Language"
-                >
-                  <span className="text-[10px] text-muted-foreground/40 uppercase tracking-widest">lang</span>
-                  <Select.Value />
-                  <ChevronDown size={11} className="ml-auto text-muted-foreground" />
-                </Select.Trigger>
+                <Tip label="Programming language for code generation">
+                  <Select.Trigger
+                    className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-mono text-foreground bg-background hover:border-foreground/40 transition-colors focus:outline-none focus:ring-1 focus:ring-ring data-[state=open]:border-foreground/60 min-w-[100px]"
+                    aria-label="Language"
+                  >
+                    <span className="text-[10px] text-muted-foreground/40 uppercase tracking-widest">lang</span>
+                    <Select.Value />
+                    <ChevronDown size={11} className="ml-auto text-muted-foreground" />
+                  </Select.Trigger>
+                </Tip>
                 <Select.Portal>
                   <Select.Content
                     className="z-50 min-w-[140px] overflow-hidden rounded-md border border-border bg-background shadow-lg"
@@ -992,21 +993,21 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
                   </Select.Content>
                 </Select.Portal>
               </Select.Root>
-              </Tip>
             )}
 
             {/* 📁 CATEGORY dropdown — code mode only */}
             {typingMode === "code" && (
-              <Tip label={CODE_SUB_CATEGORY_OPTIONS.find(c => c.value === codeSubCategory)?.description ?? "Select code category"}>
               <Select.Root value={codeSubCategory} onValueChange={setCodeSubCategory}>
-                <Select.Trigger
-                  className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-mono text-foreground bg-background hover:border-foreground/40 transition-colors focus:outline-none focus:ring-1 focus:ring-ring data-[state=open]:border-foreground/60 min-w-[120px]"
-                  aria-label="Category"
-                >
-                  <span className="text-[10px] text-muted-foreground/40 uppercase tracking-widest">cat</span>
-                  <Select.Value />
-                  <ChevronDown size={11} className="ml-auto text-muted-foreground" />
-                </Select.Trigger>
+                <Tip label={CODE_SUB_CATEGORY_OPTIONS.find(c => c.value === codeSubCategory)?.description ?? "Select code category"}>
+                  <Select.Trigger
+                    className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-mono text-foreground bg-background hover:border-foreground/40 transition-colors focus:outline-none focus:ring-1 focus:ring-ring data-[state=open]:border-foreground/60 min-w-[120px]"
+                    aria-label="Category"
+                  >
+                    <span className="text-[10px] text-muted-foreground/40 uppercase tracking-widest">cat</span>
+                    <Select.Value />
+                    <ChevronDown size={11} className="ml-auto text-muted-foreground" />
+                  </Select.Trigger>
+                </Tip>
                 <Select.Portal>
                   <Select.Content
                     className="z-50 min-w-[200px] overflow-hidden rounded-md border border-border bg-background shadow-lg"
@@ -1033,7 +1034,6 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
                   </Select.Content>
                 </Select.Portal>
               </Select.Root>
-              </Tip>
             )}
 
           </div>
