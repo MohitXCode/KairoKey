@@ -554,15 +554,19 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const typingMode = (
-    ["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose", "quote"].includes(mode)
+    ["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose", "quote", "lesson"].includes(mode)
       ? mode
       : "code"
   ) as TypingMode;
 
-  const useStreamingMode = timeLimit !== null && timeLimit > STREAMING_THRESHOLD_SECONDS;
+  // Quote, custom, and lesson modes never stream — they use a single fixed passage
+  const useStreamingMode = timeLimit !== null && timeLimit > STREAMING_THRESHOLD_SECONDS
+    && typingMode !== "quote" && typingMode !== "custom" && typingMode !== "lesson";
 
   // ── Append a new chunk to the passage ───────────────────────
   const appendChunk = useCallback(async (isFirst = false) => {
+    // Quote, custom, and lesson modes don't stream additional chunks
+    if (typingMode === "quote" || typingMode === "custom" || typingMode === "lesson") return;
     if (isFetchingChunk) return;
     setIsFetchingChunk(true);
     try {
@@ -582,6 +586,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
       setIsFetchingChunk(false);
     }
   }, [isFetchingChunk, typingMode, activeTopic, codeLang, timeLimit, difficulty, codeSubCategory]);
+
 
   // ── Initial load ─────────────────────────────────────────────
   const loadInitial = useCallback(async () => {

@@ -2,14 +2,9 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { expandKeystrokeLog } from "@/lib/typing/keystroke-codec";
 import type { MinKeystroke } from "@/lib/typing/keystroke-codec";
+import type { KeyStats } from "@/lib/key-stats";
 
-export interface KeyStats {
-  char:     string;
-  hits:     number;
-  misses:   number;
-  avgLatMs: number;
-  errorRate: number;
-}
+export type { KeyStats };
 
 /**
  * GET /api/key-heatmap

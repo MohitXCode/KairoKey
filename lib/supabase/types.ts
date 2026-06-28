@@ -21,7 +21,8 @@ export type TypingMode =
   | "topic"
   | "interview"
   | "compose"
-  | "quote";
+  | "quote"
+  | "lesson";
 
 export type KeystrokeCategory =
   | "letter"
@@ -75,59 +76,76 @@ export interface Database {
     Tables: {
       profiles: {
         Row: {
-          user_id: string;
-          display_name: string;
-          persona: Persona;
-          created_at: string;
-          updated_at: string;
+          user_id:            string;
+          display_name:       string;
+          persona:            Persona;
+          created_at:         string;
+          updated_at:         string;
+          // Migration 002 — Streak system + Personal Bests
+          current_streak:     number;
+          longest_streak:     number;
+          last_practice_date: string | null;
+          personal_bests:     Json;
+          // Migration 004 — Lessons
+          completed_lessons:  Json;
         };
         Insert: {
-          user_id: string;
-          display_name?: string;
-          persona?: Persona;
-          created_at?: string;
-          updated_at?: string;
+          user_id:             string;
+          display_name?:       string;
+          persona?:            Persona;
+          created_at?:         string;
+          updated_at?:         string;
+          current_streak?:     number;
+          longest_streak?:     number;
+          last_practice_date?: string | null;
+          personal_bests?:     Json;
+          completed_lessons?:  Json;
         };
         Update: {
-          display_name?: string;
-          persona?: Persona;
-          updated_at?: string;
+          display_name?:       string;
+          persona?:            Persona;
+          updated_at?:         string;
+          current_streak?:     number;
+          longest_streak?:     number;
+          last_practice_date?: string | null;
+          personal_bests?:     Json;
+          completed_lessons?:  Json;
         };
       };
       typing_sessions: {
         Row: {
-          id: string;
-          user_id: string;
-          mode: TypingMode;
-          persona: Persona;
-          wpm: number;
-          accuracy: number;
-          duration_ms: number;
-          char_count: number;
-          keystroke_log: Json | null;
+          id:              string;
+          user_id:         string;
+          mode:            TypingMode;
+          persona:         Persona;
+          wpm:             number;
+          accuracy:        number;
+          duration_ms:     number;
+          char_count:      number;
+          keystroke_log:   Json | null;
           category_latency: Json | null;
-          finger_latency: Json | null;
-          coach_summary: string | null;
-          language: string | null;
-          topic: string | null;
-          created_at: string;
+          finger_latency:  Json | null;
+          coach_summary:   string | null;
+          language:        string | null;
+          topic:           string | null;
+          created_at:      string;
         };
         Insert: {
-          id?: string;
-          user_id: string;
-          mode: TypingMode;
-          persona?: Persona;
-          wpm: number;
-          accuracy: number;
-          duration_ms: number;
-          char_count: number;
-          keystroke_log?: Json | null;
+          id?:              string;
+          user_id:          string;
+          mode:             TypingMode;
+          persona?:         Persona;
+          wpm:              number;
+          accuracy:         number;
+          duration_ms:      number;
+          char_count:       number;
+          keystroke_log?:   Json | null;
           category_latency?: Json | null;
-          finger_latency?: Json | null;
-          coach_summary?: string | null;
-          language?: string | null;
-          topic?: string | null;
-          created_at?: string;
+          finger_latency?:  Json | null;
+          coach_summary?:   string | null;
+          language?:        string | null;
+          topic?:           string | null;
+          created_at?:      string;
         };
         Update: {
           coach_summary?: string | null;
@@ -135,24 +153,24 @@ export interface Database {
       };
       custom_topics: {
         Row: {
-          id: string;
-          user_id: string;
-          topic_text: string;
-          generated_corpus: string;
-          source_summary: Json | null;
-          created_at: string;
+          id:                string;
+          user_id:           string;
+          topic_text:        string;
+          generated_corpus:  string;
+          source_summary:    Json | null;
+          created_at:        string;
         };
         Insert: {
-          id?: string;
-          user_id: string;
-          topic_text: string;
-          generated_corpus: string;
-          source_summary?: Json | null;
-          created_at?: string;
+          id?:               string;
+          user_id:           string;
+          topic_text:        string;
+          generated_corpus:  string;
+          source_summary?:   Json | null;
+          created_at?:       string;
         };
         Update: {
           generated_corpus?: string;
-          source_summary?: Json | null;
+          source_summary?:   Json | null;
         };
       };
     };
@@ -160,11 +178,21 @@ export interface Database {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      get_leaderboard: {
+        Args: { p_mode?: string | null };
+        Returns: Array<{
+          display_name:  string;
+          best_wpm:      number;
+          avg_accuracy:  number;
+          session_count: number;
+          rank:          number;
+        }>;
+      };
     };
     Enums: {
-      persona: Persona;
-      typing_mode: TypingMode;
+      persona:      Persona;
+      typing_mode:  TypingMode;
     };
   };
 }
+

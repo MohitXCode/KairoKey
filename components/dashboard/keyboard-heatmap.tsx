@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import { Loader2, RefreshCw, Keyboard } from "lucide-react";
-import type { KeyStats } from "@/app/api/key-heatmap/route";
+import type { KeyStats } from "@/lib/key-stats";
 
 // ── QWERTY layout ──────────────────────────────────────────────
 const ROWS = [

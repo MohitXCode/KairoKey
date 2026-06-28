@@ -28,9 +28,11 @@ const CREATOR_LINKS = [
 /* ─── Link groups ───────────────────────────────────────────────── */
 const PRODUCT_LINKS = [
   { href: "/test",               label: "Practice" },
+  { href: "/learn",              label: "Learn" },
   { href: "/test?mode=interview", label: "Interview Sim" },
   { href: "/test?mode=quote",    label: "Quote Mode" },
   { href: "/leaderboard",        label: "Leaderboard" },
+  { href: "/certificate",        label: "Certificate" },
   { href: "/dashboard",          label: "Dashboard" },
   { href: "/about",              label: "About" },
 ];
