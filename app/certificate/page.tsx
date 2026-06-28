@@ -4,10 +4,12 @@ import { redirect } from "next/navigation";
 import { Navbar } from "@/components/ui/navbar";
 import { Footer } from "@/components/ui/footer";
 import { CertificateCard } from "@/components/certificate/certificate-card";
+import { generateCertId } from "@/lib/certificate";
 
 export const metadata: Metadata = {
   title: "Typing Certificate | KairoKey",
-  description: "Download your official KairoKey typing speed certificate. Share your WPM achievement on LinkedIn or your resume.",
+  description:
+    "Download your official KairoKey typing speed certificate. Share your WPM achievement on LinkedIn or your resume.",
 };
 
 export default async function CertificatePage() {
@@ -16,20 +18,20 @@ export default async function CertificatePage() {
 
   if (!user) redirect("/login?next=/certificate");
 
-  // Fetch profile for display name + personal bests
+  // Profile
   const { data: profile } = await supabase
     .from("profiles")
-    .select("display_name, personal_bests, current_streak, longest_streak")
+    .select("display_name, longest_streak")
     .eq("user_id", user.id)
     .single();
 
-  // Fetch all sessions to compute averages
+  // All sessions → compute averages
   const { data: sessions } = await supabase
     .from("typing_sessions")
     .select("wpm, accuracy")
     .eq("user_id", user.id);
 
-  const sessionList = sessions ?? [];
+  const sessionList   = sessions ?? [];
   const totalSessions = sessionList.length;
 
   const avgWpm = totalSessions > 0
@@ -39,7 +41,9 @@ export default async function CertificatePage() {
     ? Math.round(sessionList.reduce((s, x) => s + x.accuracy, 0) / totalSessions)
     : 0;
 
-  const name = profile?.display_name ?? user.email?.split("@")[0] ?? "Typist";
+  const name    = profile?.display_name ?? user.email?.split("@")[0] ?? "Typist";
+  // Deterministic cert ID — no DB row created
+  const certId  = generateCertId(user.id);
 
   return (
     <>
@@ -49,7 +53,8 @@ export default async function CertificatePage() {
           <div>
             <h1 className="page-h1">Your Certificate</h1>
             <p className="text-muted-foreground mt-1 text-sm">
-              Based on your best session. Share on LinkedIn or download as PNG.
+              Based on your average across all sessions. Verify at{" "}
+              <span className="font-mono text-foreground">kairokey.space/verify</span>
             </p>
           </div>
 
@@ -59,6 +64,7 @@ export default async function CertificatePage() {
             accuracy={avgAccuracy}
             totalSessions={totalSessions}
             longestStreak={profile?.longest_streak ?? 0}
+            certId={certId}
           />
         </div>
       </main>

@@ -10,6 +10,7 @@ interface CertificateCardProps {
   accuracy:      number;
   totalSessions: number;
   longestStreak: number;
+  certId:        string;  // e.g. "KK-3F2A8B1C-202606-A4B9C2D1"
 }
 
 // ── KairoKey light-mode design tokens ──────────────────────────
@@ -243,7 +244,7 @@ function drawSignature(ctx: CanvasRenderingContext2D, x: number, baseY: number) 
 
 // ── Main component ───────────────────────────────────────────────
 export function CertificateCard({
-  name, wpm, accuracy, totalSessions, longestStreak,
+  name, wpm, accuracy, totalSessions, longestStreak, certId,
 }: CertificateCardProps) {
   const [copied, setCopied]           = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -392,10 +393,14 @@ export function CertificateCard({
       // ── Stamp ──────────────────────────────────────────────────
       drawStamp(ctx, W - 120, 632, accent);
 
-      // ── Footer ─────────────────────────────────────────────────
+      // ── Footer ────────────────────────────────────────────────────
       ctx.font = "10px 'JetBrains Mono', monospace";
       ctx.fillStyle = T.dimmed;
       ctx.textAlign = "center";
+      // Cert ID — verification number
+      ctx.fillText(`Cert ID: ${certId}  ·  Verify at kairokey.space/verify`, W / 2, H - 38);
+      // Site
+      ctx.fillStyle = T.dimmed;
       ctx.fillText("kairokey.space", W / 2, H - 24);
 
       const link    = document.createElement("a");
@@ -557,9 +562,15 @@ export function CertificateCard({
             <span>📅 {today}</span>
           </div>
 
-          <p className="font-mono text-[9px]" style={{ color: T.dimmed }}>
-            kairokey.space
-          </p>
+          <div className="flex flex-col items-center gap-0.5">
+            <p className="font-mono text-[9px]" style={{ color: T.dimmed }}>
+              kairokey.space
+            </p>
+            <p className="font-mono text-[8px] tracking-wider" style={{ color: T.dimmed }}>
+              {certId}
+            </p>
+          </div>
+
         </div>
       </div>
 
