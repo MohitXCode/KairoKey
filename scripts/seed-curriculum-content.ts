@@ -19,6 +19,8 @@
  * Boss chapters (10,20,...100) generate only 'boss' difficulty, not easy/medium/hard.
  */
 
+import { readFileSync } from "fs";
+import { resolve } from "path";
 import { createClient } from "@supabase/supabase-js";
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import type { CurriculumDifficulty } from "../lib/supabase/types";
@@ -26,9 +28,30 @@ import { CHAPTERS } from "../lib/curriculum/chapters";
 import { buildPrompt, lengthTarget } from "../lib/curriculum/prompts";
 import { BOSS_CHAPTERS } from "../lib/curriculum/gates";
 
+// ── Load .env.local (tsx doesn't auto-load it) ────────────────────────────
+try {
+  const envPath = resolve(process.cwd(), ".env.local");
+  const lines = readFileSync(envPath, "utf-8").split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eqIdx = trimmed.indexOf("=");
+    if (eqIdx === -1) continue;
+    const key   = trimmed.slice(0, eqIdx).trim();
+    const value = trimmed.slice(eqIdx + 1).trim();
+    // Don't override vars already set in the environment
+    if (key && !(key in process.env)) {
+      process.env[key] = value;
+    }
+  }
+  console.log("✅ Loaded .env.local");
+} catch {
+  console.warn("⚠  .env.local not found — relying on existing environment variables");
+}
+
 // ── Config ─────────────────────────────────────────────────────────────────
-const SUPABASE_URL            = process.env.SUPABASE_URL!;
-const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const SUPABASE_URL            = process.env.NEXT_PUBLIC_SUPABASE_URL ?? process.env.SUPABASE_URL;
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const GROQ_API_KEY            = process.env.GROQ_API_KEY;
 const MISTRAL_API_KEY         = process.env.MISTRAL_API_KEY;
 
@@ -37,7 +60,7 @@ const BATCH_SIZE          = 10;  // rows per DB insert
 const DELAY_MS            = 800; // ms between AI calls (stay under rate limit)
 
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-  console.error("❌ Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY");
+  console.error("❌ Missing NEXT_PUBLIC_SUPABASE_URL (or SUPABASE_URL) or SUPABASE_SERVICE_ROLE_KEY");
   process.exit(1);
 }
 if (!GROQ_API_KEY && !MISTRAL_API_KEY) {
