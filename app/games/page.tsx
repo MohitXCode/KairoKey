@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Navbar } from "@/components/ui/navbar";
 import { Footer } from "@/components/ui/footer";
-import { CloudRain, Zap, Crosshair, Bomb, ArrowRight } from "lucide-react";
+import { CloudRain, Zap, Crosshair, Bomb, Skull, ArrowRight } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Games | KairoKey",
   description:
-    "Sharpen your speed and accuracy with KairoKey's typing mini-games — Word Rain, Speed Burst, Accuracy Laser, and Bomb Squad.",
+    "Sharpen your speed and accuracy with KairoKey's typing mini-games — Word Rain, Speed Burst, Accuracy Laser, Bomb Squad, and Zombie March.",
 };
 
 const GAMES = [
@@ -63,6 +63,19 @@ const GAMES = [
     badge: "Survival",
     badgeBg: "bg-violet-500/10 text-violet-400",
   },
+  {
+    slug: "zombie-march",
+    icon: Skull,
+    title: "Zombie March",
+    tagline: "Hold the line or watch your base fall.",
+    description:
+      "Zombies march from the right toward your base. Type their word to stop them. Let three through and it's over. Waves get faster, words get harder.",
+    color: "from-green-500/20 to-emerald-700/20",
+    border: "border-green-500/30 hover:border-green-400/60",
+    iconColor: "text-green-400",
+    badge: "Defense",
+    badgeBg: "bg-green-500/10 text-green-400",
+  },
 ];
 
 
@@ -90,7 +103,7 @@ export default function GamesPage() {
 
         {/* Game cards */}
         <section className="container-main pb-24">
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-6">
             {GAMES.map((game) => {
               const Icon = game.icon;
               return (
