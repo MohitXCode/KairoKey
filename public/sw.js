@@ -2,21 +2,24 @@
  * KairoKey Service Worker — offline-first shell caching
  *
  * Strategy:
- *  - App shell (fonts, icons, static assets): Cache-First
+ *  - Icons + fonts (true statics): Cache-First
  *  - Navigation (HTML pages): Network-First with offline fallback
+ *  - _next/static/chunks/ (JS bundles): Network-Only — never cache, they
+ *    change on every deploy and stale chunks cause module resolution errors.
  *  - /api/* routes: Network-only (never cache dynamic data)
  */
 
-const CACHE_NAME = "kairokey-v1";
+// ⚠️ Bump this version whenever you change sw.js or want to force a full
+//    cache invalidation across all active clients.
+const CACHE_NAME = "kairokey-v2";
 const OFFLINE_PAGE = "/offline";
 
-// Assets to pre-cache on install
+// Only pre-cache true long-lived statics (NOT JS chunks)
 const PRECACHE_ASSETS = [
-  "/",
-  "/offline",
   "/manifest.json",
   "/icons/icon-192.png",
   "/icons/icon-512.png",
+  "/offline",
 ];
 
 // ── Install: pre-cache shell ────────────────────────────────────
@@ -27,7 +30,7 @@ self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
 
-// ── Activate: clear old caches ─────────────────────────────────
+// ── Activate: clear ALL old caches ────────────────────────────
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
@@ -49,38 +52,45 @@ self.addEventListener("fetch", (event) => {
   // Skip non-GET and cross-origin
   if (request.method !== "GET" || url.origin !== location.origin) return;
 
-  // API calls — always network only
+  // ❌ Never cache: API routes
   if (url.pathname.startsWith("/api/")) return;
 
-  // Static assets — cache first
+  // ❌ Never cache: Next.js JS/CSS chunks — they change on every build.
+  //    Stale chunks cause "module factory not available" errors.
+  if (url.pathname.startsWith("/_next/")) return;
+
+  // ✅ Cache-First: icons and fonts only
   if (
     url.pathname.startsWith("/icons/") ||
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.endsWith(".svg") ||
-    url.pathname.endsWith(".png") ||
+    url.pathname.endsWith(".woff2") ||
+    url.pathname.endsWith(".woff") ||
     url.pathname.endsWith(".ico") ||
-    url.pathname.endsWith(".woff2")
+    url.pathname === "/manifest.json"
   ) {
     event.respondWith(
       caches.match(request).then(
-        (cached) => cached ?? fetch(request).then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
-          return res;
-        })
+        (cached) =>
+          cached ??
+          fetch(request).then((res) => {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+            return res;
+          })
       )
     );
     return;
   }
 
-  // Navigation — network first, offline fallback
+  // ✅ Network-First: page navigation with offline fallback
   if (request.mode === "navigate") {
     event.respondWith(
       fetch(request).catch(() =>
         caches.match(OFFLINE_PAGE).then(
-          (cached) => cached ?? new Response("<h1>You are offline</h1>", {
-            headers: { "Content-Type": "text/html" },
-          })
+          (cached) =>
+            cached ??
+            new Response("<h1>You are offline</h1>", {
+              headers: { "Content-Type": "text/html" },
+            })
         )
       )
     );
