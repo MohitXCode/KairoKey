@@ -87,20 +87,14 @@ export function SiteFooter() {
             Built with{" "}
             <span className="text-red-400" aria-hidden="true">&#x2665;</span>{" "}
             by{" "}
-            <a
-              href="https://mohitxcode.space"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-mono text-foreground/80 hover:text-foreground transition-colors underline underline-offset-2 decoration-dotted decoration-muted-foreground/40 hover:decoration-foreground/40"
-              aria-label="mohitxcode personal website"
-            >
+            <a href="https://mohitxcode.space" target="_blank" rel="noopener noreferrer" className="font-mono text-foreground/80 hover:text-foreground transition-colors underline-offset-2 hover:underline">
               mohitxcode
             </a>
           </span>
 
           {/* Social icon buttons */}
           <div className="flex items-center gap-1" role="list" aria-label="Creator social links">
-            {CREATOR_LINKS.map(({ id, href, icon, ariaLabel, label }) => (
+            {CREATOR_LINKS.map(({ id, href, ariaLabel, label, icon }) => (
               <a
                 key={id}
                 id={`footer-${id}`}
@@ -109,7 +103,7 @@ export function SiteFooter() {
                 rel="noopener noreferrer"
                 aria-label={ariaLabel}
                 title={label}
-                className="inline-flex items-center justify-center w-6 h-6 rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-all duration-150 focus-ring"
+                className="inline-flex items-center justify-center w-6 h-6 rounded text-muted-foreground/50 hover:text-foreground hover:bg-accent transition-colors"
                 role="listitem"
               >
                 {icon}

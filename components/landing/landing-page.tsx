@@ -150,13 +150,7 @@ export function LandingPage() {
               Built with{" "}
               <span className="text-red-400" aria-hidden="true">♥</span>{" "}
               by{" "}
-              <a
-                href="https://mohitxcode.space"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="eyebrow hover:text-foreground transition-colors underline underline-offset-2 decoration-dotted decoration-muted-foreground/40 hover:decoration-foreground/40"
-                aria-label="mohitxcode — creator of KairoKey"
-              >
+              <a href="https://mohitxcode.space" target="_blank" rel="noopener noreferrer" className="eyebrow hover:underline underline-offset-2">
                 mohitxcode
               </a>
             </span>

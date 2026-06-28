@@ -20,9 +20,9 @@ function GitHubIcon({ size = 13 }: { size?: number }) {
 }
 
 const CREATOR_LINKS = [
-  { id: "twitter", href: "https://x.com/mohitxcode",      icon: <XIcon />,      label: "mohitxcode on X" },
-  { id: "github",  href: "https://github.com/mohitxcode", icon: <GitHubIcon />, label: "mohitxcode on GitHub" },
-  { id: "web",     href: "https://mohitxcode.space",       icon: <Globe size={13} />, label: "mohitxcode.space" },
+  { id: "twitter", href: "https://x.com/mohitxcode",           icon: <XIcon />,           label: "mohitxcode on X" },
+  { id: "github",  href: "https://github.com/MohitXCode",      icon: <GitHubIcon />,      label: "mohitxcode on GitHub" },
+  { id: "web",     href: "https://mohitxcode.space",            icon: <Globe size={13} />, label: "mohitxcode.space" },
 ] as const;
 
 /* ─── Link groups ───────────────────────────────────────────────── */
@@ -121,12 +121,7 @@ export async function Footer() {
               Built with{" "}
               <span className="text-red-400" aria-hidden="true">&#x2665;</span>{" "}
               by{" "}
-              <a
-                href="https://mohitxcode.space"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="font-mono text-foreground/80 hover:text-foreground transition-colors underline underline-offset-2 decoration-dotted decoration-muted-foreground/40 hover:decoration-foreground/40"
-              >
+              <a href="https://mohitxcode.space" target="_blank" rel="noopener noreferrer" className="font-mono text-foreground/80 hover:text-foreground transition-colors underline-offset-2 hover:underline">
                 mohitxcode
               </a>
             </span>
@@ -140,7 +135,8 @@ export async function Footer() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={label}
-                  className="inline-flex items-center justify-center w-6 h-6 rounded text-muted-foreground hover:text-foreground hover:bg-accent transition-all duration-150"
+                  title={label}
+                  className="inline-flex items-center justify-center w-6 h-6 rounded text-muted-foreground/50 hover:text-foreground hover:bg-accent transition-colors"
                 >
                   {icon}
                 </a>
