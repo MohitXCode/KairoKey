@@ -228,7 +228,7 @@ function drawSignature(ctx: CanvasRenderingContext2D, x: number, baseY: number) 
   ctx.font = "italic 18px 'Instrument Serif', Georgia, serif";
   ctx.fillStyle = T.muted;
   ctx.textAlign = "left";
-  ctx.fillText("Mohit Kumar", x, baseY);
+  ctx.fillText("Mohit (MohitXCode)", x, baseY);
 
   ctx.beginPath();
   ctx.moveTo(x, baseY + 6);
