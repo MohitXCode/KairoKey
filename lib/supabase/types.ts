@@ -12,6 +12,8 @@ export type Json =
 
 export type Persona = "coder" | "office" | "school";
 
+export type CurriculumDifficulty = "easy" | "medium" | "hard" | "boss";
+
 
 export type TypingMode =
   | "code"
@@ -127,10 +129,11 @@ export interface Database {
           keystroke_log:   Json | null;
           category_latency: Json | null;
           finger_latency:  Json | null;
-          coach_summary:   string | null;
-          language:        string | null;
-          topic:           string | null;
-          created_at:      string;
+          coach_summary:      string | null;
+          language:           string | null;
+          topic:              string | null;
+          curriculum_chapter: number | null;
+          created_at:         string;
         };
         Insert: {
           id?:              string;
@@ -144,10 +147,11 @@ export interface Database {
           keystroke_log?:   Json | null;
           category_latency?: Json | null;
           finger_latency?:  Json | null;
-          coach_summary?:   string | null;
-          language?:        string | null;
-          topic?:           string | null;
-          created_at?:      string;
+          coach_summary?:      string | null;
+          language?:           string | null;
+          topic?:              string | null;
+          curriculum_chapter?: number | null;
+          created_at?:         string;
         };
         Update: {
           coach_summary?: string | null;
@@ -233,6 +237,51 @@ export interface Database {
           finished?:        boolean;
           finish_position?: number | null;
           finished_at?:     string | null;
+        };
+      };
+      curriculum_progress: {
+        Row: {
+          user_id:           string;
+          current_chapter:   number;
+          unlocked_chapters: number[];
+          chapter_attempts:  Json;
+          graduated_at:      string | null;
+          created_at:        string;
+        };
+        Insert: {
+          user_id:            string;
+          current_chapter?:   number;
+          unlocked_chapters?: number[];
+          chapter_attempts?:  Json;
+          graduated_at?:      string | null;
+          created_at?:        string;
+        };
+        Update: {
+          current_chapter?:   number;
+          unlocked_chapters?: number[];
+          chapter_attempts?:  Json;
+          graduated_at?:      string | null;
+        };
+      };
+      curriculum_content: {
+        Row: {
+          id:           string;
+          unit:         number;
+          chapter:      number;
+          difficulty:   CurriculumDifficulty;
+          content_text: string;
+          created_at:   string;
+        };
+        Insert: {
+          id?:          string;
+          unit:         number;
+          chapter:      number;
+          difficulty:   CurriculumDifficulty;
+          content_text: string;
+          created_at?:  string;
+        };
+        Update: {
+          content_text?: string;
         };
       };
     };
