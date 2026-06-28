@@ -366,7 +366,7 @@ async function fetchChunk(
   return { text: data.text, offline: data.source === "fallback" };
 }
 
-// ── Passage text sanitizer ───────────────────────────────────
+// ── Passage text sanitizer (prose) ─────────────────────────
 // Removes newlines, tabs, leading per-line spaces, and collapses runs
 // of whitespace into a single space so the board renders cleanly.
 function cleanPassageText(raw: string): string {
@@ -374,6 +374,19 @@ function cleanPassageText(raw: string): string {
     .replace(/\r?\n/g, " ")   // newlines → space
     .replace(/\t/g, " ")      // tabs → space
     .replace(/ {2,}/g, " ")   // multiple spaces → single
+    .trim();
+}
+
+// ── Code passage sanitizer ───────────────────────────────────
+// Strips markdown fences and trailing whitespace per line but
+// PRESERVES newlines and indentation so code renders correctly.
+function cleanCodeText(raw: string): string {
+  return raw
+    .replace(/^```[\w]*\r?\n?/m, "")   // strip opening fence ```python etc.
+    .replace(/```\s*$/m, "")            // strip closing fence
+    .replace(/\r\n/g, "\n")             // normalise CRLF → LF
+    .replace(/[ \t]+$/gm, "")          // strip trailing spaces per line
+    .replace(/\n{3,}/g, "\n\n")        // collapse 3+ blank lines to 2
     .trim();
 }
 
@@ -499,9 +512,11 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     try {
       const subCat = typingMode === "code" && codeSubCategory !== "random" ? codeSubCategory : undefined;
       const { text, offline } = await fetchChunk(typingMode, activeTopic || undefined, codeLang, timeLimit, isFirst, difficulty, subCat);
-      const clean = cleanPassageText(text);
-      // Join chunks with a single space — continuous flow, no Enter key needed between chunks
-      setPassage((prev) => (prev ? prev.trimEnd() + " " + clean : clean));
+      // Code keeps newlines/indentation; prose collapses to a single line
+      const isCode = typingMode === "code";
+      const clean = isCode ? cleanCodeText(text) : cleanPassageText(text);
+      const separator = isCode ? "\n" : " ";
+      setPassage((prev) => (prev ? prev.trimEnd() + separator + clean : clean));
       if (offline) setIsOffline(true);
       chunkCountRef.current++;
     } catch {
@@ -530,7 +545,9 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     try {
       const subCat = typingMode === "code" && codeSubCategory !== "random" ? codeSubCategory : undefined;
       const { text, offline } = await fetchChunk(typingMode, activeTopic || undefined, codeLang, timeLimit, true, difficulty, subCat);
-      setPassage(text);
+      // Same sanitizer as appendChunk — code keeps newlines, prose collapses them
+      const clean = typingMode === "code" ? cleanCodeText(text) : cleanPassageText(text);
+      setPassage(clean);
       if (offline) setIsOffline(true);
       chunkCountRef.current = 1;
       setLoadState("ready");
