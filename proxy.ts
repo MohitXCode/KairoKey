@@ -5,10 +5,12 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // ── Maintenance mode ─────────────────────────────────────
-  // Set MAINTENANCE_MODE=true in .env.local (or Vercel env vars) to activate.
-  // Exempt: /maintenance itself, /admin (so you can still manage the site),
-  // and all Next.js static asset paths.
-  const maintenanceMode = process.env.NEXT_PUBLIC_MAINTENANCE_MODE === "true";
+  // Reads the flag at request time — no baking issues.
+  // To enable:  set MAINTENANCE_MODE=true  in .env.local (or Vercel env vars)
+  // To disable: set MAINTENANCE_MODE=false (or remove it entirely)
+  // Exempt: /maintenance itself, /admin, and static assets.
+  const rawFlag = process.env.MAINTENANCE_MODE ?? process.env.NEXT_PUBLIC_MAINTENANCE_MODE ?? "false";
+  const maintenanceMode = rawFlag.trim() === "true";
   const isMaintenancePage = pathname === "/maintenance";
   const isStaticAsset = pathname.startsWith("/_next") || pathname.startsWith("/favicon") || pathname.startsWith("/icons") || pathname.startsWith("/manifest");
   const isAdminRoute2 = pathname.startsWith("/admin");
