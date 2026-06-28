@@ -173,6 +173,66 @@ export interface Database {
           source_summary?:   Json | null;
         };
       };
+      race_rooms: {
+        Row: {
+          id:          string;
+          passage:     string;
+          status:      "waiting" | "countdown" | "active" | "finished";
+          host_id:     string | null;
+          max_players: number;
+          created_at:  string;
+          started_at:  string | null;
+        };
+        Insert: {
+          id?:          string;
+          passage:      string;
+          status?:      "waiting" | "countdown" | "active" | "finished";
+          host_id?:     string | null;
+          max_players?: number;
+          created_at?:  string;
+          started_at?:  string | null;
+        };
+        Update: {
+          status?:     "waiting" | "countdown" | "active" | "finished";
+          started_at?: string | null;
+        };
+      };
+      race_participants: {
+        Row: {
+          id:              string;
+          room_id:         string;
+          user_id:         string;
+          display_name:    string;
+          progress:        number;
+          wpm:             number;
+          accuracy:        number;
+          finished:        boolean;
+          finish_position: number | null;
+          joined_at:       string;
+          finished_at:     string | null;
+        };
+        Insert: {
+          id?:              string;
+          room_id:          string;
+          user_id:          string;
+          display_name?:    string;
+          progress?:        number;
+          wpm?:             number;
+          accuracy?:        number;
+          finished?:        boolean;
+          finish_position?: number | null;
+          joined_at?:       string;
+          finished_at?:     string | null;
+        };
+        Update: {
+          progress?:        number;
+          wpm?:             number;
+          accuracy?:        number;
+          finished?:        boolean;
+          finish_position?: number | null;
+          finished_at?:     string | null;
+        };
+      };
     };
     Views: {
       [_ in never]: never;

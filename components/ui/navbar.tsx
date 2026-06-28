@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/client";
 
 const NAV_LINKS = [
   { href: "/test",        label: "Practice" },
+  { href: "/race",        label: "Race" },
   { href: "/learn",       label: "Learn" },
   { href: "/leaderboard", label: "Leaderboard" },
   { href: "/dashboard",   label: "Dashboard" },
