@@ -683,9 +683,9 @@ export function SessionResultPanel({ result, mode, onRetry }: SessionResultPanel
         {[
           {
             icon: <Zap size={14} />,
-            label: "Raw Speed",
-            value: `${Math.round(result.wpm * (100 / Math.max(result.accuracy, 1)))} WPM`,
-            sub: "before errors",
+            label: "Raw WPM",
+            value: `${result.rawWpm} WPM`,
+            sub: "before error penalty",
             color: "#6366f1",
           },
           {

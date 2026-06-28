@@ -14,15 +14,18 @@
 
 import { getFingerForKey, type FingerCode } from "@/lib/typing/finger-map";
 import type { KeystrokeCategory } from "@/lib/supabase/types";
+import { calculateNetWPM, calculateLiveWPM } from "@/lib/typing/wpm-engine";
 
 export interface KeystrokeRecord {
   char: string;                   // target character
   typed: string;                  // actually typed character
   correct: boolean;
-  timestamp: number;              // performance.now() when key was pressed
+  timestamp: number;              // ms relative to session start (performance.now() - startTime)
   latencyMs: number;              // ms since previous keystroke (0 for first)
   finger: FingerCode;
   category: KeystrokeCategory;
+  /** True when this record represents a backspace key, not a character key. */
+  isBackspace?: boolean;
 }
 
 export interface CategoryStats {
@@ -43,8 +46,12 @@ export interface FingerStats {
 }
 
 export interface SessionResult {
-  /** True cumulative gross WPM over the full session (used for DB storage) */
+  /** Net WPM — the canonical, user-facing score (idle-excluded, error-penalised). Persisted to DB. */
   wpm: number;
+  /** Raw WPM — total keystroke speed before error penalty. Diagnostic field. */
+  rawWpm: number;
+  /** Total idle time (ms) subtracted from elapsed when computing WPM. */
+  idleTimeMs: number;
   accuracy: number;
   durationMs: number;
   charCount: number;
@@ -58,13 +65,11 @@ export interface SessionResult {
   /**
    * Per-segment WPM: the session is split into three equal time-thirds.
    * start = first third, middle = second third, end = final third.
-   * These give an honest picture of how pace evolved during the session.
    */
   segmentWpm: { start: number; middle: number; end: number };
   /**
    * True overall WPM = average of (start + middle + end) WPMs.
-   * Unlike the cumulative `wpm`, this correctly penalises a slow finish
-   * instead of diluting it into the large early-session average.
+   * Correctly penalises a slow finish rather than diluting it into the cumulative average.
    */
   overallWpm: number;
 }
@@ -237,36 +242,38 @@ export class KeystrokeEngine {
 
   /**
    * Process a backspace — walks back one position.
-   * Backspace errors are tracked per character in fingerStats.
    */
   processBackspace(): void {
     if (!this.isStarted || this.position <= 0) return;
+    const now = performance.now();
+    const latencyMs = this.lastKeystrokeTime > 0 ? now - this.lastKeystrokeTime : 0;
+    this.lastKeystrokeTime = now;
     this.position--;
-    // Note: backspace does NOT get counted as a correct/incorrect keystroke —
-    // the error is already reflected in the character that was wrong.
-    // WPM penalty happens naturally through wasted time.
+    // Record the backspace in the keystroke log so Raw WPM and latency stats
+    // capture the key event (backspaces are excluded from char-count by isBackspace flag).
+    this.keystrokeLog.push({
+      char: "",
+      typed: "Backspace",
+      correct: false,
+      timestamp: now - this.startTime,
+      latencyMs,
+      finger: getFingerForKey("Backspace"),
+      category: "symbol",
+      isBackspace: true,
+    });
   }
 
   /**
-   * Live WPM — industry-standard hybrid technique.
+   * Live WPM — sliding-window ticker (Monkeytype/TypeRacer style).
    *
-   * All major typing sites (Monkeytype, TypeRacer, 10FastFingers, etc.) use
-   * the standard formula:
-   *
-   *   Gross WPM = (correctChars / 5) / elapsedMinutes
-   *
-   * This is cumulative: as time grows and chars don't, WPM naturally decreases.
-   * It NEVER shows 0 mid-session (unlike a pure rolling window which zeroes out
-   * the moment you pause to read ahead).
-   *
-   * Additionally, the per-second bucket data is preserved so the result screen
-   * can draw an accurate WPM-over-time graph.
+   * Uses calculateLiveWPM with a 3-second window over correct keystrokes.
+   * Returns 0 if fewer than 2 events are in the window.
+   * Never persisted — UI display only.
    */
   get currentWPM(): number {
     if (!this.isStarted || this.startTime === 0) return 0;
-    const elapsed = performance.now() - this.startTime;
-    // Standard gross WPM: total correct chars / 5 / elapsed minutes
-    return calcWPM(this.correctCharCount, elapsed);
+    const now = performance.now() - this.startTime; // relative time
+    return calculateLiveWPM(this.keystrokeLog, now);
   }
 
   /**
@@ -285,18 +292,51 @@ export class KeystrokeEngine {
     const endTime = performance.now();
     const durationMs = endTime - this.startTime;
 
-    const totalKeystrokes = this.keystrokeLog.length;
-    const correctKeystrokes = this.keystrokeLog.filter((k) => k.correct).length;
+    // ── Net WPM / Raw WPM / Idle time (industry-standard engine) ──────────
+    const wpmResult = calculateNetWPM(
+      this.keystrokeLog,
+      this.startTime,
+      endTime,
+      this.correctCharCount,
+    );
+
+    // ── Accuracy ───────────────────────────────────────────────────────────
+    const charEvents = this.keystrokeLog.filter((k) => !k.isBackspace);
+    const totalKeystrokes = charEvents.length;
+    const correctKeystrokes = charEvents.filter((k) => k.correct).length;
     const accuracy = totalKeystrokes > 0
       ? (correctKeystrokes / totalKeystrokes) * 100
       : 100;
 
-    const wpm = calcWPM(this.correctCharCount, durationMs);
+    // ── Segment WPM (start / middle / end thirds) ──────────────────────────
+    const totalBuckets = Math.max(this.wpmBuckets.length, 1);
+    const third = Math.ceil(totalBuckets / 3);
+    const segDurationMs = third * 1000;
 
-    // Compute most costly characters
+    const sumBuckets = (from: number, to: number): number => {
+      let s = 0;
+      for (let i = from; i < to; i++) s += this.wpmBuckets[i] ?? 0;
+      return s;
+    };
+
+    const startChars  = sumBuckets(0,         third);
+    const middleChars = sumBuckets(third,      third * 2);
+    const endChars    = sumBuckets(third * 2,  totalBuckets);
+    const endDurationMs = Math.max((totalBuckets - third * 2) * 1000, 1000);
+
+    const segmentWpm = {
+      start:  Math.round(calcWPM(startChars,  segDurationMs)),
+      middle: Math.round(calcWPM(middleChars, segDurationMs)),
+      end:    Math.round(calcWPM(endChars,    endDurationMs)),
+    };
+    const overallWpm = Math.round(
+      (segmentWpm.start + segmentWpm.middle + segmentWpm.end) / 3
+    );
+
+    // ── Most costly characters ─────────────────────────────────────────────
     const charLatencyMap = new Map<string, { total: number; count: number }>();
     for (const ks of this.keystrokeLog) {
-      if (ks.correct && ks.latencyMs > 0) {
+      if (ks.correct && ks.latencyMs > 0 && !ks.isBackspace) {
         const existing = charLatencyMap.get(ks.char) ?? { total: 0, count: 0 };
         existing.total += ks.latencyMs;
         existing.count++;
@@ -314,42 +354,15 @@ export class KeystrokeEngine {
       .sort((a, b) => b.avgMs - a.avgMs)
       .slice(0, 10);
 
-    // Build compact replay data
+    // ── Replay data ────────────────────────────────────────────────────────
     const replayData = this.keystrokeLog
-      .filter((k) => k.correct)
+      .filter((k) => k.correct && !k.isBackspace)
       .map((k) => ({ c: k.char, t: Math.round(k.timestamp) }));
 
-    // ── Segment WPM (start / middle / end thirds) ──────────────────────────
-    // Divide the per-second bucket array into three equal time-thirds.
-    // Each third's WPM = (chars typed in that third / 5) / (third duration in minutes).
-    // overallWpm = average of all three — correctly penalises a slow finish.
-    const totalBuckets = Math.max(this.wpmBuckets.length, 1);
-    const third = Math.ceil(totalBuckets / 3);
-    const segDurationMs = third * 1000; // each segment is `third` seconds long
-
-    const sumBuckets = (from: number, to: number): number => {
-      let s = 0;
-      for (let i = from; i < to; i++) s += this.wpmBuckets[i] ?? 0;
-      return s;
-    };
-
-    const startChars  = sumBuckets(0,       third);
-    const middleChars = sumBuckets(third,   third * 2);
-    const endChars    = sumBuckets(third * 2, totalBuckets);
-    // end segment may be shorter — use actual remaining duration
-    const endDurationMs = Math.max((totalBuckets - third * 2) * 1000, 1000);
-
-    const segmentWpm = {
-      start:  Math.round(calcWPM(startChars,  segDurationMs)),
-      middle: Math.round(calcWPM(middleChars, segDurationMs)),
-      end:    Math.round(calcWPM(endChars,    endDurationMs)),
-    };
-    const overallWpm = Math.round(
-      (segmentWpm.start + segmentWpm.middle + segmentWpm.end) / 3
-    );
-
     return {
-      wpm: Math.round(wpm * 100) / 100,
+      wpm: wpmResult.netWPM,
+      rawWpm: wpmResult.rawWPM,
+      idleTimeMs: wpmResult.idleTimeMs,
       accuracy: Math.round(accuracy * 100) / 100,
       durationMs: Math.round(durationMs),
       charCount: this.correctCharCount,
