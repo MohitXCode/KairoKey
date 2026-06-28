@@ -8,7 +8,7 @@ export async function proxy(request: NextRequest) {
   // Set MAINTENANCE_MODE=true in .env.local (or Vercel env vars) to activate.
   // Exempt: /maintenance itself, /admin (so you can still manage the site),
   // and all Next.js static asset paths.
-  const maintenanceMode = process.env.MAINTENANCE_MODE === "true";
+  const maintenanceMode = process.env.NEXT_PUBLIC_MAINTENANCE_MODE === "true";
   const isMaintenancePage = pathname === "/maintenance";
   const isStaticAsset = pathname.startsWith("/_next") || pathname.startsWith("/favicon") || pathname.startsWith("/icons") || pathname.startsWith("/manifest");
   const isAdminRoute2 = pathname.startsWith("/admin");
