@@ -1,25 +1,18 @@
 -- ============================================================
 -- KairoKey — Migration v3: Sprint 2 (Quote mode + Leaderboard)
 -- Run in Supabase SQL Editor after 002_streak_personal_bests.sql
+-- Ghost feature removed — ghost_sessions table does NOT exist.
 -- ============================================================
 
--- ── 1. Add 'quote' to typing_sessions mode constraint ─────────
+-- ── 1. Expand typing_sessions mode constraint (add 'quote', remove 'ghost') ──
 ALTER TABLE typing_sessions
   DROP CONSTRAINT IF EXISTS typing_sessions_mode_check;
 
 ALTER TABLE typing_sessions
   ADD CONSTRAINT typing_sessions_mode_check
-  CHECK (mode IN ('code', 'academic', 'casual', 'syntax', 'custom', 'topic', 'interview', 'compose', 'ghost', 'quote'));
-
--- ── 2. Add 'quote' to ghost_sessions mode constraint ─────────
-ALTER TABLE ghost_sessions
-  DROP CONSTRAINT IF EXISTS ghost_sessions_mode_check;
-
-ALTER TABLE ghost_sessions
-  ADD CONSTRAINT ghost_sessions_mode_check
   CHECK (mode IN ('code', 'academic', 'casual', 'syntax', 'custom', 'topic', 'interview', 'compose', 'quote'));
 
--- ── 3. Leaderboard function (SECURITY DEFINER bypasses RLS) ──
+-- ── 2. Leaderboard function (SECURITY DEFINER bypasses RLS) ──
 -- Returns top 50 users by best WPM, optionally filtered by mode.
 -- Each user appears once (their best WPM across all sessions or
 -- their best WPM in the specific mode if p_mode is not null).

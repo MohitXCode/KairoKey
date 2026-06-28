@@ -25,5 +25,5 @@ ALTER TABLE typing_sessions
   ADD CONSTRAINT typing_sessions_mode_check
   CHECK (mode IN (
     'code', 'academic', 'casual', 'syntax', 'custom',
-    'topic', 'interview', 'compose', 'ghost', 'quote', 'lesson'
+    'topic', 'interview', 'compose', 'quote', 'lesson'
   ));
