@@ -469,8 +469,8 @@ export function SessionResultPanel({ result, mode, onRetry }: SessionResultPanel
   const [visible, setVisible] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const wpmCount = useCountUp(result.wpm, 1400, 200);
-  const grade = getGrade(result.wpm, result.accuracy);
+  const wpmCount = useCountUp(result.overallWpm, 1400, 200);
+  const grade = getGrade(result.overallWpm, result.accuracy);
 
   // Entry animation
   useEffect(() => {
@@ -573,11 +573,11 @@ export function SessionResultPanel({ result, mode, onRetry }: SessionResultPanel
       {/* ── Ring stats row ───────────────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 border border-border rounded-xl bg-card p-6">
         <RingProgress
-          value={result.wpm}
+          value={result.overallWpm}
           max={150}
           size={110}
           color="#6366f1"
-          label={`${Math.round(result.wpm)}`}
+          label={`${Math.round(result.overallWpm)}`}
           sublabel="WPM"
           delay={100}
         />
@@ -609,6 +609,74 @@ export function SessionResultPanel({ result, mode, onRetry }: SessionResultPanel
           delay={550}
         />
       </div>
+
+      {/* ── Pace breakdown: start / middle / end ─────────────── */}
+      {(() => {
+        const { start, middle, end } = result.segmentWpm;
+        const segments = [
+          { label: "Start", wpm: start,  icon: "▶" },
+          { label: "Middle", wpm: middle, icon: "◆" },
+          { label: "End",   wpm: end,    icon: "■" },
+        ];
+        const peak = Math.max(start, middle, end);
+        const trendColor = (wpm: number, prev: number | null) => {
+          if (prev === null) return "#6366f1";
+          if (wpm > prev + 2)  return "#22c55e";
+          if (wpm < prev - 2)  return "#ef4444";
+          return "#f59e0b";
+        };
+        return (
+          <div
+            className="border border-border rounded-xl bg-card p-5"
+            style={{ animation: "fade-up-stat 0.6s ease-out 200ms both" }}
+          >
+            <div className="flex items-center gap-2 mb-4">
+              <TrendingUp size={13} className="text-muted-foreground" />
+              <span className="eyebrow">Pace Breakdown</span>
+              <span className="ml-auto text-[10px] font-mono text-muted-foreground">
+                overall {result.overallWpm} WPM
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              {segments.map((seg, i) => {
+                const prev = i === 0 ? null : segments[i - 1].wpm;
+                const color = trendColor(seg.wpm, prev);
+                const barPct = peak > 0 ? Math.round((seg.wpm / peak) * 100) : 0;
+                const trend = prev === null ? null : seg.wpm > prev + 2 ? "↑" : seg.wpm < prev - 2 ? "↓" : "→";
+                return (
+                  <div key={seg.label} className="flex flex-col gap-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground">
+                        {seg.icon} {seg.label}
+                      </span>
+                      {trend && (
+                        <span className="text-xs font-mono font-bold" style={{ color }}>
+                          {trend}
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-mono font-bold text-xl tabular-nums" style={{ color }}>
+                      {seg.wpm}
+                      <span className="text-[10px] font-mono text-muted-foreground ml-1 font-normal">WPM</span>
+                    </div>
+                    {/* Mini bar */}
+                    <div className="h-1 rounded-full bg-muted overflow-hidden">
+                      <div
+                        className="h-full rounded-full transition-all duration-700 ease-out"
+                        style={{
+                          width: `${barPct}%`,
+                          background: color,
+                          boxShadow: `0 0 6px ${color}60`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* ── Quick stat cards ─────────────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

@@ -43,6 +43,7 @@ export interface FingerStats {
 }
 
 export interface SessionResult {
+  /** True cumulative gross WPM over the full session (used for DB storage) */
   wpm: number;
   accuracy: number;
   durationMs: number;
@@ -54,6 +55,18 @@ export interface SessionResult {
   costlyChars: Array<{ char: string; avgMs: number; count: number }>;
   /** Compact replay data for ghost sessions */
   replayData: Array<{ c: string; t: number }>;
+  /**
+   * Per-segment WPM: the session is split into three equal time-thirds.
+   * start = first third, middle = second third, end = final third.
+   * These give an honest picture of how pace evolved during the session.
+   */
+  segmentWpm: { start: number; middle: number; end: number };
+  /**
+   * True overall WPM = average of (start + middle + end) WPMs.
+   * Unlike the cumulative `wpm`, this correctly penalises a slow finish
+   * instead of diluting it into the large early-session average.
+   */
+  overallWpm: number;
 }
 
 function getCategory(char: string): KeystrokeCategory {
@@ -306,6 +319,35 @@ export class KeystrokeEngine {
       .filter((k) => k.correct)
       .map((k) => ({ c: k.char, t: Math.round(k.timestamp) }));
 
+    // ── Segment WPM (start / middle / end thirds) ──────────────────────────
+    // Divide the per-second bucket array into three equal time-thirds.
+    // Each third's WPM = (chars typed in that third / 5) / (third duration in minutes).
+    // overallWpm = average of all three — correctly penalises a slow finish.
+    const totalBuckets = Math.max(this.wpmBuckets.length, 1);
+    const third = Math.ceil(totalBuckets / 3);
+    const segDurationMs = third * 1000; // each segment is `third` seconds long
+
+    const sumBuckets = (from: number, to: number): number => {
+      let s = 0;
+      for (let i = from; i < to; i++) s += this.wpmBuckets[i] ?? 0;
+      return s;
+    };
+
+    const startChars  = sumBuckets(0,       third);
+    const middleChars = sumBuckets(third,   third * 2);
+    const endChars    = sumBuckets(third * 2, totalBuckets);
+    // end segment may be shorter — use actual remaining duration
+    const endDurationMs = Math.max((totalBuckets - third * 2) * 1000, 1000);
+
+    const segmentWpm = {
+      start:  Math.round(calcWPM(startChars,  segDurationMs)),
+      middle: Math.round(calcWPM(middleChars, segDurationMs)),
+      end:    Math.round(calcWPM(endChars,    endDurationMs)),
+    };
+    const overallWpm = Math.round(
+      (segmentWpm.start + segmentWpm.middle + segmentWpm.end) / 3
+    );
+
     return {
       wpm: Math.round(wpm * 100) / 100,
       accuracy: Math.round(accuracy * 100) / 100,
@@ -316,6 +358,8 @@ export class KeystrokeEngine {
       fingerLatency: this.fingerStats,
       costlyChars,
       replayData,
+      segmentWpm,
+      overallWpm,
     };
   }
 }

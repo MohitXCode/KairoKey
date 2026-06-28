@@ -149,7 +149,7 @@ export function useTypingSession({
           ...prev,
           status: "completed",
           position: passage.length,
-          wpm: Math.round(result.wpm),
+          wpm: Math.round(result.overallWpm),
           accuracy: Math.round(result.accuracy),
           result,
           cursorError: false,
@@ -175,7 +175,7 @@ export function useTypingSession({
     setState((prev) => ({
       ...prev,
       status: "completed",
-      wpm: Math.round(result.wpm),
+      wpm: Math.round(result.overallWpm),
       accuracy: Math.round(result.accuracy),
       result,
     }));
