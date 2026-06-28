@@ -23,26 +23,23 @@ export default async function CertificatePage() {
     .eq("user_id", user.id)
     .single();
 
-  // Fetch the best session ever (highest WPM)
-  const { data: bestSession } = await supabase
+  // Fetch all sessions to compute averages
+  const { data: sessions } = await supabase
     .from("typing_sessions")
-    .select("wpm, accuracy, mode, created_at")
-    .eq("user_id", user.id)
-    .order("wpm", { ascending: false })
-    .limit(1)
-    .single();
-
-  // Fetch total sessions count
-  const { count: totalSessions } = await supabase
-    .from("typing_sessions")
-    .select("id", { count: "exact", head: true })
+    .select("wpm, accuracy")
     .eq("user_id", user.id);
 
-  const name        = profile?.display_name ?? user.email?.split("@")[0] ?? "Typist";
-  const bestWpm     = bestSession?.wpm     ?? 0;
-  const bestAcc     = bestSession?.accuracy ?? 0;
-  const bestMode    = bestSession?.mode    ?? "practice";
-  const sessionDate = bestSession?.created_at ?? new Date().toISOString();
+  const sessionList = sessions ?? [];
+  const totalSessions = sessionList.length;
+
+  const avgWpm = totalSessions > 0
+    ? Math.round(sessionList.reduce((s, x) => s + x.wpm, 0) / totalSessions)
+    : 0;
+  const avgAccuracy = totalSessions > 0
+    ? Math.round(sessionList.reduce((s, x) => s + x.accuracy, 0) / totalSessions)
+    : 0;
+
+  const name = profile?.display_name ?? user.email?.split("@")[0] ?? "Typist";
 
   return (
     <>
@@ -58,11 +55,9 @@ export default async function CertificatePage() {
 
           <CertificateCard
             name={name}
-            wpm={Math.round(bestWpm)}
-            accuracy={Math.round(bestAcc)}
-            mode={bestMode}
-            sessionDate={sessionDate}
-            totalSessions={totalSessions ?? 0}
+            wpm={avgWpm}
+            accuracy={avgAccuracy}
+            totalSessions={totalSessions}
             longestStreak={profile?.longest_streak ?? 0}
           />
         </div>
