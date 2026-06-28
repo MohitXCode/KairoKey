@@ -29,6 +29,7 @@ const CREATOR_LINKS = [
 const PRODUCT_LINKS = [
   { href: "/test",               label: "Practice" },
   { href: "/race",               label: "Race" },
+  { href: "/games",              label: "Games" },
   { href: "/learn",              label: "Learn" },
   { href: "/test?mode=interview", label: "Interview Sim" },
   { href: "/test?mode=quote",    label: "Quote Mode" },
