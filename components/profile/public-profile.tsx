@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Zap, Target, Flame, Trophy, Code2, Briefcase, GraduationCap, ExternalLink, Share2, Check } from "lucide-react";
+import { Zap, Target, Flame, Trophy, Code2, Briefcase, GraduationCap, ExternalLink, Share2, Check, Award } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -146,7 +146,7 @@ export function PublicProfile({ data }: { data: PublicProfileData }) {
           )}
         </div>
 
-        <div className="flex gap-2 shrink-0">
+        <div className="flex flex-wrap gap-2 shrink-0">
           <Button
             id="profile-share"
             variant="outline"
@@ -156,6 +156,11 @@ export function PublicProfile({ data }: { data: PublicProfileData }) {
           >
             {copied ? <Check size={12} /> : <Share2 size={12} />}
             {copied ? "Copied!" : "Share"}
+          </Button>
+          <Button asChild variant="outline" size="sm" className="gap-1.5">
+            <Link href="/certificate" id="profile-certificate">
+              <Award size={12} /> Certificate
+            </Link>
           </Button>
           <Button asChild variant="outline" size="sm" className="gap-1.5">
             <Link href="/race" id="profile-challenge">
