@@ -139,7 +139,7 @@ function drawFrame(ctx: CanvasRenderingContext2D, W: number, H: number) {
 
 // Exact Lucide Keyboard icon in a dark box (same as navbar)
 function drawNavLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
-  const boxSize = 40, br = 6;
+  const boxSize = 32, br = 0;
 
   // Dark box (bg-primary in light mode = T.fg = dark charcoal)
   rrect(ctx, cx - boxSize / 2, cy - boxSize / 2, boxSize, boxSize, br);
@@ -292,20 +292,20 @@ export function CertificateCard({
       drawFrame(ctx, W, H);
 
       // ── Logo — centered group (icon box + "KairoKey") ────────────
-      ctx.font = "bold 18px 'Instrument Serif', Georgia, serif";
+      ctx.font = "bold 15px 'Instrument Serif', Georgia, serif";
       const txtW   = ctx.measureText("KairoKey").width;
-      const boxSz  = 40;
-      const logoGap = 12;
+      const boxSz  = 32;
+      const logoGap = 10;
       const grpW   = boxSz + logoGap + txtW;
       const logoX  = W / 2 - grpW / 2;
       const logoY  = 68;
 
       drawNavLogo(ctx, logoX + boxSz / 2, logoY);
 
-      ctx.font = "bold 18px 'Instrument Serif', Georgia, serif";
+      ctx.font = "bold 15px 'Instrument Serif', Georgia, serif";
       ctx.fillStyle = T.fg;
       ctx.textAlign = "left";
-      ctx.fillText("KairoKey", logoX + boxSz + logoGap, logoY + 6);
+      ctx.fillText("KairoKey", logoX + boxSz + logoGap, logoY + 5);
       ctx.textAlign = "center";
 
       // ── Thin separator ──────────────────────────────────────────
@@ -563,7 +563,7 @@ export function CertificateCard({
           {/* Logo — dark box + keyboard icon + KairoKey */}
           <div className="flex items-center gap-3 mb-1">
             <div
-              className="w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0"
+              className="w-7 h-7 flex items-center justify-center flex-shrink-0"
               style={{ background: T.fg }}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
