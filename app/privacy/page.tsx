@@ -85,8 +85,8 @@ export default function PrivacyPage() {
               <h2 className="section-h2 mb-3">Contact</h2>
               <p className="text-muted-foreground leading-relaxed">
                 For privacy questions or data requests, contact{" "}
-                <a href="mailto:privacy@kairokey.app" className="underline hover:text-foreground transition-colors">
-                  privacy@kairokey.app
+                <a href="mailto:mohitxcode@gmail.com" className="underline hover:text-foreground transition-colors">
+                  mohitxcode@gmail.com
                 </a>
                 .
               </p>
