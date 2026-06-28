@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "@/components/providers/theme-provider";
+import { ServiceWorkerRegistrar } from "@/components/providers/sw-registrar";
 import { OfflineBanner } from "@/components/ui/offline-banner";
 import "./globals.css";
 
@@ -84,6 +85,7 @@ export default function RootLayout({
         >
           {children}
           <OfflineBanner />
+          <ServiceWorkerRegistrar />
         </ThemeProvider>
       </body>
     </html>

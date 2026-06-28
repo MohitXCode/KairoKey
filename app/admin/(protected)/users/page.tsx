@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getAllUsers } from "@/lib/admin/queries";
-import { Search } from "lucide-react";
+import { Search, Download } from "lucide-react";
 
 export const metadata: Metadata = { title: "Users | Admin | KairoKey" };
 export const dynamic = "force-dynamic";
@@ -44,6 +44,15 @@ export default async function AdminUsersPage({
             {total.toLocaleString()} registered accounts
           </p>
         </div>
+        <a
+          href="/api/admin/export-users"
+          download
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded border border-[#2a2724] bg-[#1a1714] text-xs font-mono text-[#9a948e] hover:text-[#e8e4e0] hover:border-[#4a4540] transition-colors"
+          id="admin-export-users-csv"
+        >
+          <Download size={11} />
+          Export CSV
+        </a>
       </div>
 
       {/* Search */}
