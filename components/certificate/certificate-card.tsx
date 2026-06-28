@@ -12,31 +12,26 @@ interface CertificateCardProps {
   longestStreak: number;
 }
 
-// ── KairoKey design tokens — LIGHT MODE (:root in globals.css) ──
-// oklch(0.985 0.002 90) ≈ #faf9f6 — warm off-white background
-// oklch(0.12 0.01 60)   ≈ #1a1714 — dark charcoal foreground
-// oklch(1 0 0)          = #ffffff  — card surface
-// oklch(0.88 0.01 90)   ≈ #d8d4ce — warm light border
-// oklch(0.45 0.02 60)   ≈ #6b6560 — muted foreground
+// ── KairoKey light-mode design tokens ──────────────────────────
 const T = {
-  bg:      "#faf9f6",   // --background light (warm off-white)
-  card:    "#ffffff",   // --card light
-  fg:      "#1a1714",   // --foreground light (warm charcoal)
-  muted:   "#6b6560",   // --muted-foreground light
-  subtle:  "#9a948e",   // slightly lighter muted
-  dimmed:  "#b0aba5",   // very light muted
-  border:  "#d8d4ce",   // --border light
-  border2: "#e8e4e0",   // even lighter border / dividers
+  bg:     "#faf9f6",   // warm off-white background
+  card:   "#ffffff",   // card surface
+  fg:     "#1a1714",   // dark charcoal text
+  muted:  "#6b6560",   // muted text
+  subtle: "#9a948e",   // dimmer muted
+  dimmed: "#b0aba5",   // stats / very dim
+  border: "#1a1714",   // outer border (dark)
+  gold:   "#c9a84c",   // inner accent / corners
 };
 
 // ── Tier ────────────────────────────────────────────────────────
 function getTier(wpm: number): { tier: string; accent: string } {
-  if (wpm >= 120) return { tier: "Grand Master",  accent: "#a78bfa" }; // violet
-  if (wpm >= 100) return { tier: "Master",         accent: "#fbbf24" }; // amber
-  if (wpm >= 80)  return { tier: "Advanced",       accent: "#34d399" }; // emerald
-  if (wpm >= 60)  return { tier: "Proficient",     accent: "#60a5fa" }; // blue
-  if (wpm >= 40)  return { tier: "Intermediate",   accent: "#9ca3af" }; // slate
-  return            { tier: "Beginner",            accent: "#6b7280" }; // gray
+  if (wpm >= 120) return { tier: "Grand Master",  accent: "#7c3aed" };
+  if (wpm >= 100) return { tier: "Master",         accent: "#b45309" };
+  if (wpm >= 80)  return { tier: "Advanced",       accent: "#047857" };
+  if (wpm >= 60)  return { tier: "Proficient",     accent: "#1d4ed8" };
+  if (wpm >= 40)  return { tier: "Intermediate",   accent: "#4b5563" };
+  return            { tier: "Beginner",            accent: "#6b7280" };
 }
 
 // ── Motivational message ─────────────────────────────────────────
@@ -97,30 +92,70 @@ function wrapText(
   return lines.length;
 }
 
-// Exact Lucide Keyboard icon drawn on canvas
-function drawNavLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
-  const boxSize = 44, br = 4;
+// Draws the double border + corner ornaments exactly as seen in preview
+function drawFrame(ctx: CanvasRenderingContext2D, W: number, H: number) {
+  // Outer dark border
+  ctx.strokeStyle = T.border;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(14, 14, W - 28, H - 28);
 
-  // Logo box — in light mode navbar uses bg-primary = dark charcoal on light bg
-  rrect(ctx, cx - boxSize / 2, cy - boxSize / 2, boxSize, boxSize, br);
-  ctx.fillStyle = T.fg;     // dark charcoal — same as bg-primary in light mode
-  ctx.fill();
-  ctx.strokeStyle = T.fg;
+  // Inner gold border
+  ctx.strokeStyle = T.gold;
   ctx.lineWidth = 1;
-  ctx.stroke();
+  ctx.strokeRect(22, 22, W - 44, H - 44);
 
-  // Lucide Keyboard icon at scale
+  // Corner ornaments — gold dot + extending lines
+  const corners = [
+    [32, 32], [W - 32, 32], [32, H - 32], [W - 32, H - 32],
+  ] as [number, number][];
+
+  corners.forEach(([cx, cy]) => {
+    // Dot
+    ctx.beginPath();
+    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+    ctx.fillStyle = T.gold;
+    ctx.fill();
+
+    // Horizontal lines
+    const dx = cx < W / 2 ? 1 : -1;
+    ctx.beginPath();
+    ctx.moveTo(cx + dx * 8,  cy);
+    ctx.lineTo(cx + dx * 18, cy);
+    ctx.strokeStyle = T.gold;
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Vertical lines
+    const dy = cy < H / 2 ? 1 : -1;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + dy * 8);
+    ctx.lineTo(cx, cy + dy * 18);
+    ctx.stroke();
+  });
+}
+
+// Exact Lucide Keyboard icon in a dark box (same as navbar)
+function drawNavLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
+  const boxSize = 44, br = 6;
+
+  // Dark box (bg-primary in light mode = T.fg = dark charcoal)
+  rrect(ctx, cx - boxSize / 2, cy - boxSize / 2, boxSize, boxSize, br);
+  ctx.fillStyle = T.fg;
+  ctx.fill();
+
+  // Lucide Keyboard SVG paths scaled to fit
   const scale = 20 / 24;
   const ox = cx - 10, oy = cy - 10;
   ctx.save();
   ctx.translate(ox, oy);
   ctx.scale(scale, scale);
-  ctx.strokeStyle = T.bg;   // light off-white icon on dark box
-  ctx.lineWidth = 2 / scale;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
+  ctx.strokeStyle = T.bg;   // light icon on dark box
+  ctx.fillStyle   = T.bg;
+  ctx.lineWidth   = 2 / scale;
+  ctx.lineCap     = "round";
+  ctx.lineJoin    = "round";
 
-  // Keyboard body
+  // Keyboard body outline
   ctx.beginPath();
   ctx.roundRect(2, 4, 20, 16, 2);
   ctx.stroke();
@@ -129,7 +164,6 @@ function drawNavLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
   [[8,8],[12,8],[16,8],[8,12],[12,12],[16,12]].forEach(([dx, dy]) => {
     ctx.beginPath();
     ctx.arc(dx, dy, 0.7, 0, Math.PI * 2);
-    ctx.fillStyle = T.bg;   // light icon on dark box
     ctx.fill();
   });
 
@@ -137,40 +171,34 @@ function drawNavLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
   ctx.beginPath();
   ctx.moveTo(8, 16);
   ctx.lineTo(16, 16);
-  ctx.strokeStyle = T.bg;
-  ctx.lineWidth = 2 / scale;
   ctx.stroke();
 
   ctx.restore();
 }
 
 function drawStamp(ctx: CanvasRenderingContext2D, cx: number, cy: number, accent: string) {
-  const r = 58;
+  const r = 60;
 
-  // Faint fill
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fillStyle = accent + "0a";
+  ctx.fillStyle = accent + "08";
   ctx.fill();
 
-  // Outer ring
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.strokeStyle = accent + "60";
+  ctx.strokeStyle = accent + "70";
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Inner dashed ring
   ctx.beginPath();
   ctx.arc(cx, cy, r - 11, 0, Math.PI * 2);
-  ctx.strokeStyle = accent + "30";
+  ctx.strokeStyle = accent + "40";
   ctx.lineWidth = 1;
   ctx.setLineDash([2, 4]);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Circular text
-  const arcText = "·  KAIROKEY  ·  CERTIFIED  ·  KAIROKEY  ·";
+  const arcText = "· KAIROKEY · CERTIFIED · KAIROKEY ·";
   const arcR = r - 5;
   ctx.font = "bold 8px monospace";
   ctx.fillStyle = accent + "80";
@@ -184,49 +212,30 @@ function drawStamp(ctx: CanvasRenderingContext2D, cx: number, cy: number, accent
     ctx.restore();
   });
 
-  // Center content
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-
-  // Tiny keyboard icon at center
-  const iconScale = 12 / 24;
-  ctx.save();
-  ctx.translate(cx - 6, cy - 16);
-  ctx.scale(iconScale, iconScale);
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 2 / iconScale;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.roundRect(2, 4, 20, 16, 2);
-  ctx.stroke();
-  ctx.restore();
-
-  ctx.font = `bold 11px monospace`;
+  ctx.font = "22px serif";
   ctx.fillStyle = accent;
-  ctx.fillText("CERTIFIED", cx, cy + 6);
-  ctx.font = "9px monospace";
-  ctx.fillStyle = accent + "80";
-  ctx.fillText(new Date().getFullYear().toString(), cx, cy + 20);
-
+  ctx.fillText("★", cx, cy - 9);
+  ctx.font = "bold 11px monospace";
+  ctx.fillStyle = accent;
+  ctx.fillText(new Date().getFullYear().toString(), cx, cy + 11);
   ctx.textBaseline = "alphabetic";
 }
 
 function drawSignature(ctx: CanvasRenderingContext2D, x: number, baseY: number) {
-  // Italic name (simulated with serif italic)
-  ctx.font = "italic 17px 'Instrument Serif', Georgia, serif";
+  ctx.font = "italic 18px 'Instrument Serif', Georgia, serif";
   ctx.fillStyle = T.muted;
   ctx.textAlign = "left";
   ctx.fillText("Mohit Kumar", x, baseY);
 
-  // Thin line below
   ctx.beginPath();
   ctx.moveTo(x, baseY + 6);
-  ctx.lineTo(x + 155, baseY + 6);
-  ctx.strokeStyle = T.border2;
+  ctx.lineTo(x + 160, baseY + 6);
+  ctx.strokeStyle = "#d8d4ce";
   ctx.lineWidth = 1;
   ctx.stroke();
 
-  // Role text
   ctx.font = "10px 'JetBrains Mono', monospace";
   ctx.fillStyle = T.subtle;
   ctx.fillText("Founder, KairoKey", x, baseY + 22);
@@ -245,142 +254,128 @@ export function CertificateCard({
   });
   const aiMessage = getMessage(wpm, accuracy, totalSessions);
 
-  // ── Canvas download ─────────────────────────────────────────────
+  // ── Canvas download (2× retina) ─────────────────────────────────
   const handleDownload = async () => {
     if (downloading) return;
     setDownloading(true);
     try {
-      const W = 1080, H = 720;
+      // Wait for all fonts to be ready so canvas uses exact same fonts as preview
+      await document.fonts.ready;
+
+      const W = 1080, H = 760;
       const canvas = document.createElement("canvas");
-      canvas.width  = W * 2; // 2× for retina
+      canvas.width  = W * 2;
       canvas.height = H * 2;
       const ctx = canvas.getContext("2d")!;
       ctx.scale(2, 2);
 
-      // ── Background ─────────────────────────────────────────────
+      // Background
       ctx.fillStyle = T.bg;
       ctx.fillRect(0, 0, W, H);
 
-      // Card surface (slightly lighter inset)
-      rrect(ctx, 20, 20, W - 40, H - 40, 4);
-      ctx.fillStyle = T.card;
-      ctx.fill();
+      // Frame (double border + corner ornaments)
+      drawFrame(ctx, W, H);
 
-      // ── Outer border ────────────────────────────────────────────
-      rrect(ctx, 20, 20, W - 40, H - 40, 4);
-      ctx.strokeStyle = T.border;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      // Accent top line
-      ctx.beginPath();
-      ctx.moveTo(20, 20);
-      ctx.lineTo(W - 20, 20);
-      ctx.strokeStyle = accent + "60";
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      // ── Logo group (centered) ────────────────────────────────────
-      // Measure "KairoKey" in display font
-      ctx.font = "bold 18px 'Instrument Serif', Georgia, serif";
+      // ── Logo — centered group (icon box + "KairoKey") ────────────
+      ctx.font = "bold 20px 'Instrument Serif', Georgia, serif";
       const txtW   = ctx.measureText("KairoKey").width;
       const boxSz  = 44;
-      const gap    = 12;
-      const grpW   = boxSz + gap + txtW;
-      const grpX   = W / 2 - grpW / 2;
-      const logoY  = 62;
+      const logoGap = 14;
+      const grpW   = boxSz + logoGap + txtW;
+      const logoX  = W / 2 - grpW / 2;
+      const logoY  = 68;
 
-      drawNavLogo(ctx, grpX + boxSz / 2, logoY);
+      drawNavLogo(ctx, logoX + boxSz / 2, logoY);
 
-      ctx.font = "bold 18px 'Instrument Serif', Georgia, serif";
+      ctx.font = "bold 20px 'Instrument Serif', Georgia, serif";
       ctx.fillStyle = T.fg;
       ctx.textAlign = "left";
-      ctx.fillText("KairoKey", grpX + boxSz + gap, logoY + 6);
+      ctx.fillText("KairoKey", logoX + boxSz + logoGap, logoY + 7);
       ctx.textAlign = "center";
 
-      // ── Thin separator ───────────────────────────────────────────
+      // ── Thin separator ──────────────────────────────────────────
       ctx.beginPath();
-      ctx.moveTo(60, 92);
-      ctx.lineTo(W - 60, 92);
-      ctx.strokeStyle = T.border;
+      ctx.moveTo(60, 104);
+      ctx.lineTo(W - 60, 104);
+      ctx.strokeStyle = "#d8d4ce";
       ctx.lineWidth = 1;
       ctx.stroke();
 
       // ── CERTIFICATE OF ACHIEVEMENT ──────────────────────────────
       ctx.font = "bold 26px 'Instrument Serif', Georgia, serif";
       ctx.fillStyle = T.fg;
-      ctx.fillText("CERTIFICATE OF ACHIEVEMENT", W / 2, 128);
+      ctx.fillText("CERTIFICATE OF ACHIEVEMENT", W / 2, 140);
 
-      // Tier badge (mono, accent color)
+      // ── Tier ────────────────────────────────────────────────────
       ctx.font = "11px 'JetBrains Mono', monospace";
-      ctx.fillStyle = accent;
-      ctx.fillText(`— ${tier.toUpperCase()} —`, W / 2, 150);
+      ctx.fillStyle = T.muted;
+      ctx.fillText(`— ${tier.toUpperCase()} —`, W / 2, 162);
 
-      // ── "This is to certify that" ────────────────────────────────
-      ctx.font = "italic 14px 'Instrument Serif', Georgia, serif";
+      // ── "This is to certify that" ─────────────────────────────
+      ctx.font = "italic 15px 'Instrument Serif', Georgia, serif";
       ctx.fillStyle = T.subtle;
-      ctx.fillText("This is to certify that", W / 2, 185);
+      ctx.fillText("This is to certify that", W / 2, 198);
 
-      // ── Name ─────────────────────────────────────────────────────
-      ctx.font = "bold 54px 'Instrument Serif', Georgia, serif";
+      // ── Name ───────────────────────────────────────────────────
+      ctx.font = "bold 56px 'Instrument Serif', Georgia, serif";
       ctx.fillStyle = T.fg;
-      ctx.fillText(name, W / 2, 258);
+      ctx.fillText(name, W / 2, 275);
 
-      // Short accent underline
+      // Underline under name
       const nameW = ctx.measureText(name).width;
+      const uLen  = Math.min(nameW, 340);
       ctx.beginPath();
-      ctx.moveTo(W / 2 - Math.min(nameW, 300) / 2, 268);
-      ctx.lineTo(W / 2 + Math.min(nameW, 300) / 2, 268);
-      ctx.strokeStyle = accent + "50";
+      ctx.moveTo(W / 2 - uLen / 2, 285);
+      ctx.lineTo(W / 2 + uLen / 2, 285);
+      ctx.strokeStyle = accent + "60";
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      // ── "maintains an average typing speed of" ───────────────────
-      ctx.font = "italic 14px 'Instrument Serif', Georgia, serif";
+      // ── "maintains an average typing speed of" ─────────────────
+      ctx.font = "italic 15px 'Instrument Serif', Georgia, serif";
       ctx.fillStyle = T.subtle;
-      ctx.fillText("maintains an average typing speed of", W / 2, 295);
+      ctx.fillText("maintains an average typing speed of", W / 2, 316);
 
-      // ── WPM — precisely centered group ───────────────────────────
-      ctx.font = `bold 88px 'JetBrains Mono', monospace`;
+      // ── WPM group (number + label, no overlap) ─────────────────
+      ctx.font = "bold 88px 'JetBrains Mono', monospace";
       const wpmStr = `${wpm}`;
       const numW   = ctx.measureText(wpmStr).width;
-      ctx.font = `bold 26px 'JetBrains Mono', monospace`;
+      ctx.font = "bold 26px 'JetBrains Mono', monospace";
       const lblW   = ctx.measureText(" WPM").width;
-      const grpWpm = numW + lblW;
-      const wpmGX  = W / 2 - grpWpm / 2;
+      const wpmGrpX = W / 2 - (numW + lblW) / 2;
 
-      ctx.font = `bold 88px 'JetBrains Mono', monospace`;
-      ctx.fillStyle = accent;
+      ctx.font = "bold 88px 'JetBrains Mono', monospace";
+      ctx.fillStyle = T.fg;
       ctx.textAlign = "left";
-      ctx.fillText(wpmStr, wpmGX, 388);
+      ctx.fillText(wpmStr, wpmGrpX, 402);
 
-      ctx.font = `bold 26px 'JetBrains Mono', monospace`;
+      ctx.font = "bold 26px 'JetBrains Mono', monospace";
       ctx.fillStyle = T.muted;
-      ctx.fillText(" WPM", wpmGX + numW, 372);
+      ctx.fillText(" WPM", wpmGrpX + numW, 386);
       ctx.textAlign = "center";
 
-      // ── Accuracy + sessions ──────────────────────────────────────
+      // ── Accuracy + sessions ────────────────────────────────────
       ctx.font = "12px 'JetBrains Mono', monospace";
       ctx.fillStyle = T.subtle;
       ctx.fillText(
         `${accuracy}% average accuracy  ·  ${totalSessions} sessions completed`,
-        W / 2, 420
+        W / 2, 432
       );
 
-      // ── AI message ───────────────────────────────────────────────
+      // ── AI message ─────────────────────────────────────────────
       ctx.font = "italic 13px 'Instrument Serif', Georgia, serif";
       ctx.fillStyle = T.subtle;
-      wrapText(ctx, aiMessage, W / 2, 450, 840, 22);
+      wrapText(ctx, aiMessage, W / 2, 462, 840, 22);
 
-      // ── Divider ──────────────────────────────────────────────────
+      // ── Divider ────────────────────────────────────────────────
       ctx.beginPath();
-      ctx.moveTo(60, 512);
-      ctx.lineTo(W - 60, 512);
-      ctx.strokeStyle = T.border;
+      ctx.moveTo(60, 524);
+      ctx.lineTo(W - 60, 524);
+      ctx.strokeStyle = "#d8d4ce";
       ctx.lineWidth = 1;
       ctx.stroke();
 
-      // ── Stats row ────────────────────────────────────────────────
+      // ── Stats row ──────────────────────────────────────────────
       const stats = [
         `🔥 ${longestStreak}-day best streak`,
         `📋 ${totalSessions} sessions`,
@@ -389,21 +384,20 @@ export function CertificateCard({
       ctx.font = "11px 'JetBrains Mono', monospace";
       ctx.fillStyle = T.dimmed;
       const sW = (W - 120) / stats.length;
-      stats.forEach((s, i) => ctx.fillText(s, 60 + sW * i + sW / 2, 538));
+      stats.forEach((s, i) => ctx.fillText(s, 60 + sW * i + sW / 2, 554));
 
-      // ── Signature ────────────────────────────────────────────────
-      drawSignature(ctx, 72, 614);
+      // ── Signature ──────────────────────────────────────────────
+      drawSignature(ctx, 72, 640);
 
-      // ── Stamp ────────────────────────────────────────────────────
-      drawStamp(ctx, W - 120, 608, accent);
+      // ── Stamp ──────────────────────────────────────────────────
+      drawStamp(ctx, W - 120, 632, accent);
 
-      // ── Footer ───────────────────────────────────────────────────
+      // ── Footer ─────────────────────────────────────────────────
       ctx.font = "10px 'JetBrains Mono', monospace";
-      ctx.fillStyle = T.border2;
+      ctx.fillStyle = T.dimmed;
       ctx.textAlign = "center";
-      ctx.fillText("kairokey.space", W / 2, H - 22);
+      ctx.fillText("kairokey.space", W / 2, H - 24);
 
-      // ── Trigger download (2× canvas → same size file) ────────────
       const link    = document.createElement("a");
       link.download = `kairokey-certificate-${name.replace(/\s+/g, "-")}.png`;
       link.href     = canvas.toDataURL("image/png");
@@ -428,62 +422,104 @@ export function CertificateCard({
 
   return (
     <div className="flex flex-col gap-6 items-center w-full">
-      {/* ── Preview — KairoKey light design DNA ───────────────── */}
+      {/*
+        Preview card — exactly matches the downloaded PNG:
+        - Warm off-white background
+        - Double border (dark outer + gold inner)
+        - Gold corner ornaments
+        - Same fonts, same layout
+      */}
       <div
-        className="relative w-full max-w-4xl rounded border overflow-hidden"
+        className="relative w-full max-w-4xl overflow-hidden"
         style={{
-          background: T.card,
-          borderColor: T.border,
-          aspectRatio: "1080/720",
+          background: T.bg,
+          border: `3px solid ${T.border}`,
+          aspectRatio: "1080/760",
         }}
       >
-        {/* Top accent line */}
+        {/* Inner gold border */}
         <div
-          className="absolute top-0 left-0 right-0 h-0.5"
-          style={{ background: previewAccent + "60" }}
+          className="absolute pointer-events-none"
+          style={{
+            inset: "7px",
+            border: `1px solid ${T.gold}`,
+          }}
         />
 
-        <div className="flex flex-col items-center justify-center h-full gap-2 px-10 text-center py-6">
-          {/* Logo — exact navbar match */}
-          <div className="flex items-center gap-3 mb-2">
-            {/* Logo box — dark primary (#1a1714) with light icon = exact navbar on light bg */}
+        {/* Corner ornaments — top-left */}
+        {([
+          { top: "15px", left: "15px",  tr: "right", tb: "bottom" },
+          { top: "15px", right: "15px", tr: "left",  tb: "bottom" },
+          { bottom: "15px", left: "15px",  tr: "right", tb: "top"  },
+          { bottom: "15px", right: "15px", tr: "left",  tb: "top"  },
+        ] as const).map((pos, i) => (
+          <div key={i} className="absolute" style={{ ...pos }}>
+            <div className="relative w-4 h-4">
+              <div className="absolute w-2 h-2 rounded-full" style={{
+                background: T.gold,
+                top: "50%", left: "50%",
+                transform: "translate(-50%,-50%)",
+              }} />
+              {/* Horizontal arm */}
+              <div className="absolute h-px" style={{
+                background: T.gold,
+                width: "10px",
+                top: "50%",
+                [pos.tr === "right" ? "left" : "right"]: "100%",
+                transform: "translateY(-50%)",
+              }} />
+              {/* Vertical arm */}
+              <div className="absolute w-px" style={{
+                background: T.gold,
+                height: "10px",
+                left: "50%",
+                [pos.tb === "bottom" ? "top" : "bottom"]: "100%",
+                transform: "translateX(-50%)",
+              }} />
+            </div>
+          </div>
+        ))}
+
+        <div className="flex flex-col items-center justify-center h-full gap-2 px-10 text-center py-4">
+          {/* Logo — dark box + keyboard icon + KairoKey */}
+          <div className="flex items-center gap-3.5 mb-1">
             <div
-              className="w-7 h-7 rounded-sm flex items-center justify-center"
-              style={{ background: T.fg, border: `1px solid ${T.fg}` }}
+              className="w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0"
+              style={{ background: T.fg }}
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
                 stroke={T.bg} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="2" y="4" width="20" height="16" rx="2"/>
-                <circle cx="8"  cy="8"  r="0.5" fill={T.bg} stroke="none"/>
-                <circle cx="12" cy="8"  r="0.5" fill={T.bg} stroke="none"/>
-                <circle cx="16" cy="8"  r="0.5" fill={T.bg} stroke="none"/>
-                <circle cx="8"  cy="12" r="0.5" fill={T.bg} stroke="none"/>
-                <circle cx="12" cy="12" r="0.5" fill={T.bg} stroke="none"/>
-                <circle cx="16" cy="12" r="0.5" fill={T.bg} stroke="none"/>
+                <circle cx="8"  cy="8"  r="0.6" fill={T.bg} stroke="none"/>
+                <circle cx="12" cy="8"  r="0.6" fill={T.bg} stroke="none"/>
+                <circle cx="16" cy="8"  r="0.6" fill={T.bg} stroke="none"/>
+                <circle cx="8"  cy="12" r="0.6" fill={T.bg} stroke="none"/>
+                <circle cx="12" cy="12" r="0.6" fill={T.bg} stroke="none"/>
+                <circle cx="16" cy="12" r="0.6" fill={T.bg} stroke="none"/>
                 <line x1="8" y1="16" x2="16" y2="16"/>
               </svg>
             </div>
-            <span className="font-display text-lg tracking-tight" style={{ color: T.fg }}>
+            <span className="font-display text-xl tracking-tight font-bold" style={{ color: T.fg }}>
               KairoKey
             </span>
           </div>
 
-          {/* Thin divider */}
-          <div className="w-full h-px mb-1" style={{ background: T.border }} />
+          {/* Thin rule */}
+          <div className="w-full h-px" style={{ background: "#d8d4ce" }} />
 
           {/* Title */}
-          <p className="font-display font-bold text-sm tracking-widest" style={{ color: T.fg }}>
+          <p className="font-display font-bold text-sm tracking-widest mt-1" style={{ color: T.fg }}>
             CERTIFICATE OF ACHIEVEMENT
           </p>
-          <p className="font-mono text-[10px] tracking-widest" style={{ color: previewAccent }}>
+          <p className="font-mono text-[10px] tracking-widest" style={{ color: T.muted }}>
             — {tier.toUpperCase()} —
           </p>
 
           <p className="font-display italic text-xs mt-1" style={{ color: T.subtle }}>
-            This certifies that
+            This is to certify that
           </p>
 
-          <h2 className="font-display text-3xl md:text-4xl font-bold" style={{ color: T.fg }}>
+          <h2 className="font-display text-4xl md:text-5xl font-bold" style={{ color: T.fg }}>
             {name}
           </h2>
 
@@ -493,42 +529,40 @@ export function CertificateCard({
 
           {/* WPM */}
           <div className="flex items-end gap-1.5">
-            <span
-              className="font-mono font-bold leading-none"
-              style={{ fontSize: "clamp(3rem, 9vw, 5rem)", color: previewAccent }}
-            >
+            <span className="font-mono font-bold leading-none" style={{
+              fontSize: "clamp(2.8rem, 9vw, 5rem)", color: T.fg,
+            }}>
               {wpm}
             </span>
-            <span className="font-mono font-bold text-base mb-1.5" style={{ color: T.muted }}>
+            <span className="font-mono font-bold text-lg mb-1.5" style={{ color: T.muted }}>
               WPM
             </span>
           </div>
 
           <p className="font-mono text-[10px]" style={{ color: T.subtle }}>
-            {accuracy}% avg accuracy · {totalSessions} sessions
+            {accuracy}% average accuracy · {totalSessions} sessions completed
           </p>
 
-          <p className="font-display italic text-[10px] max-w-xl leading-relaxed mt-0.5" style={{ color: T.subtle }}>
-            {aiMessage.slice(0, 150)}…
+          <p className="font-display italic text-[10px] max-w-xl leading-relaxed" style={{ color: T.subtle }}>
+            {aiMessage.slice(0, 160)}…
           </p>
 
           {/* Divider */}
-          <div className="w-full h-px my-1" style={{ background: T.border }} />
+          <div className="w-full h-px" style={{ background: "#d8d4ce" }} />
 
           {/* Stats */}
           <div className="flex items-center gap-6 font-mono text-[10px]" style={{ color: T.dimmed }}>
-            <span>🔥 {longestStreak}-day streak</span>
+            <span>🔥 {longestStreak}-day best streak</span>
             <span>📋 {totalSessions} sessions</span>
             <span>📅 {today}</span>
           </div>
 
-          <p className="font-mono text-[9px] mt-1" style={{ color: T.dimmed }}>
+          <p className="font-mono text-[9px]" style={{ color: T.dimmed }}>
             kairokey.space
           </p>
         </div>
       </div>
 
-      {/* Buttons */}
       {wpm > 0 ? (
         <div className="flex items-center gap-3">
           <Button onClick={handleDownload} disabled={downloading} className="gap-2">
