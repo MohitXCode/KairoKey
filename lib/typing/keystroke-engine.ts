@@ -14,7 +14,7 @@
 
 import { getFingerForKey, type FingerCode } from "@/lib/typing/finger-map";
 import type { KeystrokeCategory } from "@/lib/supabase/types";
-import { calculateNetWPM, calculateLiveWPM } from "@/lib/typing/wpm-engine";
+import { calculateNetWPM } from "@/lib/typing/wpm-engine";
 
 export interface KeystrokeRecord {
   char: string;                   // target character
@@ -128,10 +128,9 @@ export class KeystrokeEngine {
   /** Accumulated correct character count (excludes retried characters) */
   private correctCharCount: number = 0;
   /**
-   * Per-second bucket array (industry-standard technique used by Monkeytype, TypeRacer, etc.).
+   * Per-second bucket array — used for the WPM-over-time chart on the result screen.
    * Index = elapsed whole seconds since session start.
    * Value = number of correct chars typed during that second.
-   * Live WPM is computed as the smoothed average of recent non-zero buckets.
    */
   private wpmBuckets: number[] = [];
 
@@ -264,25 +263,35 @@ export class KeystrokeEngine {
   }
 
   /**
-   * Live WPM — sliding-window ticker (Monkeytype/TypeRacer style).
+   * Live WPM — cumulative gross WPM (industry-standard for passage-based tests).
    *
-   * Uses calculateLiveWPM with a 3-second window over correct keystrokes.
-   * Returns 0 if fewer than 2 events are in the window.
-   * Never persisted — UI display only.
+   * Formula: (correctChars / 5) / elapsedMinutes
+   *
+   * This is what Monkeytype and TypeRacer display during a live test:
+   *   - NEVER shows 0 when you pause to read ahead
+   *   - Naturally decays when you slow down (elapsed keeps growing, chars don't)
+   *   - Reflects your ACTUAL pace over the whole session, not just a 3-second burst
+   *
+   * The sliding-window function (calculateLiveWPM) is intentionally NOT used here
+   * because it zeroes out the moment the window empties — terrible UX for passage tests.
+   * It IS used for the WPM-over-time chart on the result screen.
    */
   get currentWPM(): number {
-    if (!this.isStarted || this.startTime === 0) return 0;
-    const now = performance.now() - this.startTime; // relative time
-    return calculateLiveWPM(this.keystrokeLog, now);
+    if (!this.isStarted || this.startTime === 0 || this.correctCharCount === 0) return 0;
+    const elapsed = performance.now() - this.startTime;
+    return Math.round(calcWPM(this.correctCharCount, elapsed));
   }
 
   /**
-   * Get current accuracy (% of correct keystrokes out of total).
+   * Get current accuracy (% of correct keystrokes out of total char keystrokes).
+   * Backspace events are excluded from both numerator and denominator — they
+   * are corrections, not character attempts.
    */
   get currentAccuracy(): number {
-    if (this.keystrokeLog.length === 0) return 100;
-    const correct = this.keystrokeLog.filter((k) => k.correct).length;
-    return (correct / this.keystrokeLog.length) * 100;
+    const charEvents = this.keystrokeLog.filter((k) => !k.isBackspace);
+    if (charEvents.length === 0) return 100;
+    const correct = charEvents.filter((k) => k.correct).length;
+    return (correct / charEvents.length) * 100;
   }
 
   /**

@@ -100,6 +100,7 @@ export function useTypingSession({
       wpm: 0,
       accuracy: 100,
       result: null,
+      cursorError: false,
     });
 
     return () => {
@@ -119,7 +120,8 @@ export function useTypingSession({
       if (currentStatus === "idle") {
         engine.start();
         statusRef.current = "active";
-        setState((prev) => ({ ...prev, status: "active" }));
+        // Push status immediately; WPM starts at 0 then climbs naturally
+        setState((prev) => ({ ...prev, status: "active", wpm: 0 }));
         startStatsInterval();
       }
 

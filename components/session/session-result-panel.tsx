@@ -469,8 +469,8 @@ export function SessionResultPanel({ result, mode, onRetry }: SessionResultPanel
   const [visible, setVisible] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const wpmCount = useCountUp(result.overallWpm, 1400, 200);
-  const grade = getGrade(result.overallWpm, result.accuracy);
+  const wpmCount = useCountUp(result.wpm, 1400, 200);
+  const grade = getGrade(result.wpm, result.accuracy);
 
   // Entry animation
   useEffect(() => {
@@ -573,12 +573,12 @@ export function SessionResultPanel({ result, mode, onRetry }: SessionResultPanel
       {/* ── Ring stats row ───────────────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 border border-border rounded-xl bg-card p-6">
         <RingProgress
-          value={result.overallWpm}
+          value={result.wpm}
           max={150}
           size={110}
           color="#6366f1"
-          label={`${Math.round(result.overallWpm)}`}
-          sublabel="WPM"
+          label={`${Math.round(result.wpm)}`}
+          sublabel="NET WPM"
           delay={100}
         />
         <RingProgress
