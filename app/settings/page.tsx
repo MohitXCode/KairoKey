@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SettingsClient } from "@/components/settings/settings-client";
 import { Navbar } from "@/components/ui/navbar";
+import { Footer } from "@/components/ui/footer";
 
 export const metadata: Metadata = {
   title: "Settings & Data Rights",
@@ -29,6 +30,7 @@ export default async function SettingsPage() {
           userEmail={user.email ?? ""}
         />
       </main>
+      <Footer />
     </>
   );
 }

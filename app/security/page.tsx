@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Navbar } from "@/components/ui/navbar";
+import { Footer } from "@/components/ui/footer";
 import { Shield, Lock, Server, Eye } from "lucide-react";
 
 export const metadata: Metadata = {
@@ -95,6 +96,7 @@ export default function SecurityPage() {
           </div>
         </div>
       </main>
+      <Footer />
     </>
   );
 }

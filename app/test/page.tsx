@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { TypingInterface } from "@/components/typing/typing-interface";
 import { Navbar } from "@/components/ui/navbar";
+import { Footer } from "@/components/ui/footer";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -50,6 +51,7 @@ export default async function TestPage({ searchParams }: TestPageProps) {
       <main className="min-h-screen bg-background pt-16" id="main-content">
         <TypingInterface mode={mode} topic={topic} language={lang} />
       </main>
+      <Footer />
     </>
   );
 }

@@ -6,6 +6,7 @@ const FOOTER_LINKS = {
     { href: "/test", label: "Practice" },
     { href: "/test?mode=interview", label: "Interview Sim" },
     { href: "/dashboard", label: "Dashboard" },
+    { href: "/about", label: "About" },
   ],
   Account: [
     { href: "/login", label: "Sign in" },

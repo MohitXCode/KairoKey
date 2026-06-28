@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Navbar } from "@/components/ui/navbar";
+import { Footer } from "@/components/ui/footer";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
@@ -101,6 +102,7 @@ export default function TermsPage() {
           </div>
         </div>
       </main>
+      <Footer />
     </>
   );
 }

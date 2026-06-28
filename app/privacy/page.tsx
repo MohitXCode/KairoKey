@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Navbar } from "@/components/ui/navbar";
+import { Footer } from "@/components/ui/footer";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -93,6 +94,7 @@ export default function PrivacyPage() {
           </div>
         </div>
       </main>
+      <Footer />
     </>
   );
 }

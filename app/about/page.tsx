@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Navbar } from "@/components/ui/navbar";
+import { Footer } from "@/components/ui/footer";
 
 export const metadata: Metadata = {
   title: "About",
@@ -229,6 +230,7 @@ export default function AboutPage() {
         </section>
 
       </main>
+      <Footer />
     </>
   );
 }
