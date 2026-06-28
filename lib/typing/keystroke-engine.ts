@@ -109,6 +109,8 @@ export class KeystrokeEngine {
   private isCompleted: boolean = false;
   /** Accumulated correct character count (excludes retried characters) */
   private correctCharCount: number = 0;
+  /** Absolute timestamps (performance.now()) of each correct keystroke — used for rolling WPM */
+  private correctTimestamps: number[] = [];
 
   constructor(passage: string) {
     this.passage = passage;
@@ -204,6 +206,7 @@ export class KeystrokeEngine {
     if (correct) {
       this.position++;
       this.correctCharCount++;
+      this.correctTimestamps.push(now);
       if (this.position >= this.passage.length) {
         this.isCompleted = true;
       }
@@ -225,12 +228,20 @@ export class KeystrokeEngine {
   }
 
   /**
-   * Get current real-time WPM (calculated from elapsed time + correct chars).
+   * Get current real-time WPM using a rolling 5-second window.
+   * Only counts correct characters typed in the last 5 seconds so the
+   * display reacts immediately when the user slows down or pauses.
    */
   get currentWPM(): number {
     if (!this.isStarted || this.startTime === 0) return 0;
-    const elapsed = performance.now() - this.startTime;
-    return calcWPM(this.correctCharCount, elapsed);
+    const WINDOW_MS = 5000;
+    const now = performance.now();
+    const windowStart = now - WINDOW_MS;
+    // Count correct chars whose timestamp falls inside the rolling window
+    const charsInWindow = this.correctTimestamps.filter((t) => t >= windowStart).length;
+    // Use the actual elapsed time if we haven't been typing for a full window yet
+    const elapsed = Math.min(now - this.startTime, WINDOW_MS);
+    return calcWPM(charsInWindow, elapsed);
   }
 
   /**
