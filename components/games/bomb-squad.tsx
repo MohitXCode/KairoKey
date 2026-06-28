@@ -19,8 +19,23 @@ function wordPool(wave: number): string[] {
   return [...W_HARD, ...W_EXPERT];
 }
 
-const bombCount = (w: number) => Math.min(2 + Math.floor((w - 1) * 0.8), 6);
-const bombTime  = (w: number) => Math.max(3.5, 9.5 - w * 0.65);
+// Average word length by wave tier
+function avgWordLen(wave: number): number {
+  if (wave <= 2) return 3;
+  if (wave <= 4) return 5;
+  if (wave <= 7) return 7;
+  return 9;
+}
+
+// Bomb timer = time needed to type ALL bombs in the wave + buffer, gets tighter each wave
+function getBombTime(wave: number, nBombs: number): number {
+  const CPS    = 3.5; // chars/sec at ~40 WPM comfortable gaming pace
+  const avgLen = avgWordLen(wave);
+  const typingTime  = (nBombs * avgLen) / CPS; // if player types every bomb word
+  const withBuffer  = typingTime * 2.0;         // 2× buffer so it feels achievable
+  const waveScale   = Math.max(0.55, 1 - (wave - 1) * 0.035); // ~3.5% tighter per wave
+  return Math.max(5, Math.round(withBuffer * waveScale * 10) / 10);
+}
 
 function pickWords(wave: number, n: number) {
   return [...wordPool(wave)].sort(() => Math.random() - 0.5).slice(0, n);
@@ -38,8 +53,9 @@ type GS = "idle" | "playing" | "wave_done" | "dead";
 
 let uid = 0;
 const spawn = (wave: number): BombItem[] => {
-  const t = bombTime(wave);
-  return pickWords(wave, bombCount(wave)).map(word => ({ id: uid++, word, timeLeft: t, maxTime: t, state: "active" as const }));
+  const n = bombCount(wave);
+  const t = getBombTime(wave, n);
+  return pickWords(wave, n).map(word => ({ id: uid++, word, timeLeft: t, maxTime: t, state: "active" as const }));
 };
 
 export default function BombSquadGame() {
@@ -114,11 +130,12 @@ export default function BombSquadGame() {
       wavePopulatedRef.current = true;
     }
 
-    // Trigger wave_done only after we've seen bombs AND they're all gone
+    // Trigger wave_done only after we've seen bombs AND all are fully gone
     if (!wavePopulatedRef.current) return;
 
-    const stillActive = bombs.filter(b => b.state === "active" || b.state === "defusing");
-    if (stillActive.length === 0) {
+    // Include "exploding" in still-alive check — wave only ends when explosions finish too
+    const stillGoing = bombs.filter(b => b.state === "active" || b.state === "defusing" || b.state === "exploding");
+    if (stillGoing.length === 0) {
       wavePopulatedRef.current = false; // reset for next wave
       setGs("wave_done");
       setWaveMsg(`Wave ${waveRef.current} cleared!`);
