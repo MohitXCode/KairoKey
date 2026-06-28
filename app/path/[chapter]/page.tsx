@@ -2,10 +2,12 @@ import { Navbar } from "@/components/ui/navbar";
 import { Footer } from "@/components/ui/footer";
 import { createClient } from "@/lib/supabase/server";
 import { getChapter } from "@/lib/curriculum/chapters";
-import { BOSS_CHAPTERS, wpmGateForChapter, ACCURACY_GATES, unitForChapter } from "@/lib/curriculum/gates";
+import { BOSS_CHAPTERS, wpmGateForChapter, unitForChapter } from "@/lib/curriculum/gates";
+import { getSubChapters } from "@/lib/curriculum/sub-chapters";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { ChapterPractice } from "@/components/curriculum/chapter-practice";
+import { SubChapterGrid } from "@/components/curriculum/sub-chapter-grid";
 import { Crown, Lock } from "lucide-react";
 import Link from "next/link";
 
@@ -41,21 +43,22 @@ export default async function ChapterPage({ params }: Props) {
     redirect(`/auth/signin?next=/path/${chapterNum}`);
   }
 
-  // Load progress and enforce access
+  // Load full progress
   const { data: progress } = await supabase
     .from("curriculum_progress")
-    .select("unlocked_chapters, current_chapter, chapter_attempts")
+    .select("unlocked_chapters, current_chapter, chapter_attempts, sub_chapter_attempts, unlocked_subs")
     .eq("user_id", user.id)
     .single();
 
-  const unlocked: number[] = progress?.unlocked_chapters ?? [1];
-  const currentChapter     = progress?.current_chapter   ?? 1;
-  const chapterAttempts    = (progress?.chapter_attempts as Record<string, { difficulty: string; accuracy: number; wpm: number; cleared: boolean; attempted_at: string; keyboard_fallback_used?: boolean }[]>) ?? {};
+  const unlocked: number[]     = progress?.unlocked_chapters ?? [1];
+  const currentChapter         = progress?.current_chapter   ?? 1;
+  const chapterAttempts        = (progress?.chapter_attempts as Record<string, { difficulty: string; accuracy: number; wpm: number; cleared: boolean; attempted_at: string; keyboard_fallback_used?: boolean }[]>) ?? {};
+  const subChapterAttempts     = (progress?.sub_chapter_attempts as Record<string, Record<string, { wpm: number; accuracy: number; cleared: boolean; attempted_at: string }[]>>) ?? {};
+  const unlockedSubsAll        = (progress?.unlocked_subs as Record<string, number[]>) ?? {};
 
   const isUnlocked = unlocked.includes(chapterNum) || chapterNum === 1 || chapterNum <= currentChapter;
 
   if (!isUnlocked) {
-    // Show locked state instead of 404
     return (
       <>
         <Navbar />
@@ -64,7 +67,7 @@ export default async function ChapterPage({ params }: Props) {
             <Lock size={40} className="text-muted-foreground mx-auto mb-4" />
             <h1 className="text-2xl font-bold mb-2">Chapter {chapterNum} Locked</h1>
             <p className="text-muted-foreground text-sm mb-4">
-              Complete Chapter {chapterNum - 1} at Medium difficulty to unlock this chapter.
+              Complete all 10 lessons in Chapter {chapterNum - 1} to unlock this chapter.
             </p>
             <Link href="/path" className="text-primary hover:underline text-sm">
               ← Back to The Path
@@ -76,9 +79,17 @@ export default async function ChapterPage({ params }: Props) {
     );
   }
 
-  const isBoss   = BOSS_CHAPTERS.has(chapterNum);
-  const unit     = unitForChapter(chapterNum);
-  const wpmGate  = wpmGateForChapter(chapterNum);
+  const isBoss  = BOSS_CHAPTERS.has(chapterNum);
+  const unit    = unitForChapter(chapterNum);
+  const wpmGate = wpmGateForChapter(chapterNum);
+
+  // Sub-chapter data for non-boss chapters
+  const subChapters   = isBoss ? [] : getSubChapters(chapterNum);
+  const chapterKey    = String(chapterNum);
+  const unlockedSubs  = unlockedSubsAll[chapterKey] ?? [1];
+  const subAttempts   = subChapterAttempts[chapterKey] ?? {};
+
+  // For boss chapters: still use the direct practice component
   const myAttempts = chapterAttempts[String(chapterNum)] ?? [];
 
   return (
@@ -105,50 +116,40 @@ export default async function ChapterPage({ params }: Props) {
               </span>
             </div>
             <h1 className="text-3xl font-bold tracking-tight mb-2">{chapterDef.title}</h1>
-            {isBoss && (
+
+            {isBoss ? (
               <p className="text-sm text-amber-500 font-mono">
                 Boss chapter — single clean attempt required to advance.
                 {wpmGate && ` Must reach ${wpmGate} WPM.`}
               </p>
-            )}
-            {!isBoss && wpmGate && (
-              <p className="text-xs text-muted-foreground font-mono">
-                Hard mode requires {wpmGate} WPM gate.
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Complete all <span className="font-semibold text-foreground">10 lessons</span> to unlock the next chapter.
+                {" "}Each lesson builds on the previous one.
               </p>
             )}
           </div>
 
-          {/* Gates info */}
-          {!isBoss && (
-            <div className="grid grid-cols-3 gap-3 mb-8">
-              {(["easy", "medium", "hard"] as const).map(diff => (
-                <div key={diff} className="rounded-xl border border-border/40 bg-card/50 p-3 text-center">
-                  <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground mb-1">
-                    {diff}
-                  </p>
-                  <p className="text-sm font-bold">{ACCURACY_GATES[diff]}%</p>
-                  <p className="text-[10px] text-muted-foreground">accuracy</p>
-                  {diff === "easy" && (
-                    <p className="text-[9px] text-muted-foreground/60 mt-1">no progression gate</p>
-                  )}
-                  {diff === "medium" && (
-                    <p className="text-[9px] text-primary/70 mt-1">1 pass to unlock next</p>
-                  )}
-                  {diff === "hard" && wpmGate && (
-                    <p className="text-[9px] text-orange-400/70 mt-1">{wpmGate} WPM required</p>
-                  )}
-                </div>
-              ))}
-            </div>
+          {/* Boss: direct practice */}
+          {isBoss && (
+            <ChapterPractice
+              chapterDef={chapterDef}
+              isBoss={isBoss}
+              wpmGate={wpmGate}
+              myAttempts={myAttempts}
+            />
           )}
 
-          {/* Practice interface */}
-          <ChapterPractice
-            chapterDef={chapterDef}
-            isBoss={isBoss}
-            wpmGate={wpmGate}
-            myAttempts={myAttempts}
-          />
+          {/* Non-boss: sub-chapter grid */}
+          {!isBoss && (
+            <SubChapterGrid
+              chapter={chapterNum}
+              subChapters={subChapters}
+              unlockedSubs={unlockedSubs}
+              subAttempts={subAttempts}
+            />
+          )}
+
         </div>
       </main>
       <Footer />

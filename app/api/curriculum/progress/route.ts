@@ -64,5 +64,29 @@ export async function GET() {
     progress = { ...progress, unlocked_chapters: unlocked, current_chapter: Math.min(newCurrent, 100) };
   }
 
+  // ── Sub-chapter unlock seed ───────────────────────────────────────────────
+  // Ensure sub 1 is always accessible for every unlocked chapter.
+  // This handles users who had chapters unlocked before sub-chapters were introduced.
+  type SubUnlockedMap = Record<string, number[]>;
+  const unlockedSubs: SubUnlockedMap = (progress.unlocked_subs ?? {}) as SubUnlockedMap;
+  const currentUnlocked: number[] = progress.unlocked_chapters ?? [1];
+  let subChanged = false;
+
+  for (const ch of currentUnlocked) {
+    const key = String(ch);
+    if (!unlockedSubs[key] || unlockedSubs[key].length === 0) {
+      unlockedSubs[key] = [1];
+      subChanged = true;
+    }
+  }
+
+  if (subChanged) {
+    await supabase
+      .from("curriculum_progress")
+      .update({ unlocked_subs: unlockedSubs })
+      .eq("user_id", user.id);
+    progress = { ...progress, unlocked_subs: unlockedSubs };
+  }
+
   return NextResponse.json({ progress });
 }
