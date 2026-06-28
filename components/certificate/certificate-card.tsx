@@ -12,16 +12,21 @@ interface CertificateCardProps {
   longestStreak: number;
 }
 
-// ── KairoKey design tokens (hex approximations of oklch values) ──
+// ── KairoKey design tokens — LIGHT MODE (:root in globals.css) ──
+// oklch(0.985 0.002 90) ≈ #faf9f6 — warm off-white background
+// oklch(0.12 0.01 60)   ≈ #1a1714 — dark charcoal foreground
+// oklch(1 0 0)          = #ffffff  — card surface
+// oklch(0.88 0.01 90)   ≈ #d8d4ce — warm light border
+// oklch(0.45 0.02 60)   ≈ #6b6560 — muted foreground
 const T = {
-  bg:      "#141210",   // --background dark
-  card:    "#1a1714",   // --card dark
-  fg:      "#e8e4e0",   // --foreground dark
-  muted:   "#9a948e",   // --muted-foreground dark
-  subtle:  "#6b6560",   // dimmer muted
-  dimmed:  "#4a4540",   // very dim
-  border:  "#2a2724",   // --border dark
-  border2: "#3a3530",   // slightly lighter border
+  bg:      "#faf9f6",   // --background light (warm off-white)
+  card:    "#ffffff",   // --card light
+  fg:      "#1a1714",   // --foreground light (warm charcoal)
+  muted:   "#6b6560",   // --muted-foreground light
+  subtle:  "#9a948e",   // slightly lighter muted
+  dimmed:  "#b0aba5",   // very light muted
+  border:  "#d8d4ce",   // --border light
+  border2: "#e8e4e0",   // even lighter border / dividers
 };
 
 // ── Tier ────────────────────────────────────────────────────────
@@ -96,12 +101,11 @@ function wrapText(
 function drawNavLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
   const boxSize = 44, br = 4;
 
-  // Dark square (bg-primary = foreground-as-bg in dark mode = warm off-white used as bg)
-  // On the dark cert, the box should be #2a2724 with #e8e4e0 icon — matching the "inverted" navbar
+  // Logo box — in light mode navbar uses bg-primary = dark charcoal on light bg
   rrect(ctx, cx - boxSize / 2, cy - boxSize / 2, boxSize, boxSize, br);
-  ctx.fillStyle = T.border2;
+  ctx.fillStyle = T.fg;     // dark charcoal — same as bg-primary in light mode
   ctx.fill();
-  ctx.strokeStyle = T.border2;
+  ctx.strokeStyle = T.fg;
   ctx.lineWidth = 1;
   ctx.stroke();
 
@@ -111,7 +115,7 @@ function drawNavLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
   ctx.save();
   ctx.translate(ox, oy);
   ctx.scale(scale, scale);
-  ctx.strokeStyle = T.fg;
+  ctx.strokeStyle = T.bg;   // light off-white icon on dark box
   ctx.lineWidth = 2 / scale;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
@@ -125,7 +129,7 @@ function drawNavLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
   [[8,8],[12,8],[16,8],[8,12],[12,12],[16,12]].forEach(([dx, dy]) => {
     ctx.beginPath();
     ctx.arc(dx, dy, 0.7, 0, Math.PI * 2);
-    ctx.fillStyle = T.fg;
+    ctx.fillStyle = T.bg;   // light icon on dark box
     ctx.fill();
   });
 
@@ -133,7 +137,7 @@ function drawNavLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
   ctx.beginPath();
   ctx.moveTo(8, 16);
   ctx.lineTo(16, 16);
-  ctx.strokeStyle = T.fg;
+  ctx.strokeStyle = T.bg;
   ctx.lineWidth = 2 / scale;
   ctx.stroke();
 
@@ -424,7 +428,7 @@ export function CertificateCard({
 
   return (
     <div className="flex flex-col gap-6 items-center w-full">
-      {/* ── Preview — matches KairoKey dark design DNA ─────────── */}
+      {/* ── Preview — KairoKey light design DNA ───────────────── */}
       <div
         className="relative w-full max-w-4xl rounded border overflow-hidden"
         style={{
@@ -442,19 +446,20 @@ export function CertificateCard({
         <div className="flex flex-col items-center justify-center h-full gap-2 px-10 text-center py-6">
           {/* Logo — exact navbar match */}
           <div className="flex items-center gap-3 mb-2">
+            {/* Logo box — dark primary (#1a1714) with light icon = exact navbar on light bg */}
             <div
               className="w-7 h-7 rounded-sm flex items-center justify-center"
-              style={{ background: T.border2, border: `1px solid ${T.border2}` }}
+              style={{ background: T.fg, border: `1px solid ${T.fg}` }}
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-                stroke={T.fg} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                stroke={T.bg} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="2" y="4" width="20" height="16" rx="2"/>
-                <circle cx="8"  cy="8"  r="0.5" fill={T.fg} stroke="none"/>
-                <circle cx="12" cy="8"  r="0.5" fill={T.fg} stroke="none"/>
-                <circle cx="16" cy="8"  r="0.5" fill={T.fg} stroke="none"/>
-                <circle cx="8"  cy="12" r="0.5" fill={T.fg} stroke="none"/>
-                <circle cx="12" cy="12" r="0.5" fill={T.fg} stroke="none"/>
-                <circle cx="16" cy="12" r="0.5" fill={T.fg} stroke="none"/>
+                <circle cx="8"  cy="8"  r="0.5" fill={T.bg} stroke="none"/>
+                <circle cx="12" cy="8"  r="0.5" fill={T.bg} stroke="none"/>
+                <circle cx="16" cy="8"  r="0.5" fill={T.bg} stroke="none"/>
+                <circle cx="8"  cy="12" r="0.5" fill={T.bg} stroke="none"/>
+                <circle cx="12" cy="12" r="0.5" fill={T.bg} stroke="none"/>
+                <circle cx="16" cy="12" r="0.5" fill={T.bg} stroke="none"/>
                 <line x1="8" y1="16" x2="16" y2="16"/>
               </svg>
             </div>
@@ -517,7 +522,7 @@ export function CertificateCard({
             <span>📅 {today}</span>
           </div>
 
-          <p className="font-mono text-[9px] mt-1" style={{ color: T.border2 }}>
+          <p className="font-mono text-[9px] mt-1" style={{ color: T.dimmed }}>
             kairokey.space
           </p>
         </div>
