@@ -12,13 +12,6 @@ export type Json =
 
 export type Persona = "coder" | "office" | "school";
 
-export type Theme =
-  | "default-dark"
-  | "default-light"
-  | "dracula"
-  | "nord"
-  | "tokyo-night"
-  | "monokai";
 
 export type TypingMode =
   | "code"
@@ -97,8 +90,6 @@ export interface Database {
           personal_bests:     Json;
           // Migration 004 — Lessons
           completed_lessons:  Json;
-          // Migration 007 — Theme
-          theme:              Theme;
         };
         Insert: {
           user_id:             string;
@@ -111,7 +102,6 @@ export interface Database {
           last_practice_date?: string | null;
           personal_bests?:     Json;
           completed_lessons?:  Json;
-          theme?:              Theme;
         };
         Update: {
           display_name?:       string;
@@ -122,7 +112,6 @@ export interface Database {
           last_practice_date?: string | null;
           personal_bests?:     Json;
           completed_lessons?:  Json;
-          theme?:              Theme;
         };
       };
       typing_sessions: {
