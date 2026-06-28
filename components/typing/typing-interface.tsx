@@ -790,7 +790,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [status, loadState, handleKeyPress]);
 
-  useEffect(() => { containerRef.current?.focus(); }, [loadState]);
+  useEffect(() => { containerRef.current?.focus({ preventScroll: true }); }, [loadState]);
 
   // ── Scroll cursor into view on each keystroke ─────────────────
   useEffect(() => {
