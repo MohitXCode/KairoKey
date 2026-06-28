@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, Keyboard, User, LayoutDashboard, Settings, LogOut } from "lucide-react";
+import { Menu, X, Keyboard, User, User2, LayoutDashboard, Settings, LogOut } from "lucide-react";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/utils";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -146,14 +146,16 @@ export function Navbar() {
 // ── User avatar + dropdown ────────────────────────────────────────────────────
 function UserMenu() {
   const [email, setEmail] = React.useState<string | null>(null);
+  const [displayName, setDisplayName] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState(false);
 
   React.useEffect(() => {
-    // Session is in httpOnly cookies — JS cannot read them directly.
-    // /api/me reads the cookie server-side and returns the email.
     fetch("/api/me")
       .then((r) => r.json())
-      .then(({ email: e }: { email: string | null }) => setEmail(e))
+      .then(({ email: e, displayName: dn }: { email: string | null; displayName: string | null }) => {
+        setEmail(e);
+        setDisplayName(dn);
+      })
       .catch(() => setEmail(null));
   }, []);
 
@@ -205,6 +207,18 @@ function UserMenu() {
               Dashboard
             </Link>
           </DropdownMenu.Item>
+
+          {displayName && (
+            <DropdownMenu.Item asChild>
+              <Link
+                href={`/profile/${encodeURIComponent(displayName)}`}
+                className="flex items-center gap-2.5 px-3 py-2 text-sm text-muted-foreground hover:text-foreground hover:bg-accent transition-colors cursor-pointer outline-none"
+              >
+                <User2 size={14} />
+                My Profile
+              </Link>
+            </DropdownMenu.Item>
+          )}
 
           <DropdownMenu.Item asChild>
             <Link
