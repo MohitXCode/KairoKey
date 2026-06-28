@@ -2,12 +2,23 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { MAX_EXAM_ATTEMPTS } from "@/lib/exam/modules";
 
+/**
+ * TEST BYPASS — these emails can take the exam regardless of lesson completion.
+ * Remove from this list once testing is done.
+ */
+const TEST_BYPASS_EMAILS: string[] = [
+  "kisank112@gmail.com",
+];
+
 export async function GET() {
   const supabase = await createClient();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
   if (authError || !user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  // ── Dev bypass ───────────────────────────────────────────────────────────────
+  const isBypass = TEST_BYPASS_EMAILS.includes(user.email ?? "");
 
   // ── 1. Curriculum progress ─────────────────────────────────────────────────
   const { data: progress } = await supabase
@@ -44,7 +55,8 @@ export async function GET() {
 
   const totalLessons       = 900 + 10; // 90 non-boss × 10 subs + 10 boss chapters
   const completedLessons   = completedSubLessons + completedBossChapters;
-  const eligible           = completedLessons >= totalLessons;
+  // Bypass users are always eligible regardless of completion count
+  const eligible           = isBypass || completedLessons >= totalLessons;
 
   // ── 2. Exam attempts ────────────────────────────────────────────────────────
   const { data: attempts } = await supabase
@@ -63,7 +75,7 @@ export async function GET() {
 
   // Cooldown check: attempt 2 requires 24h after attempt 1 completed
   let cooldownUntil: string | null = null;
-  if (attemptsUsed >= 1 && attemptsUsed < MAX_EXAM_ATTEMPTS) {
+  if (!isBypass && attemptsUsed >= 1 && attemptsUsed < MAX_EXAM_ATTEMPTS) {
     const lastAttempt = attemptsList[attemptsList.length - 1];
     if (lastAttempt.status !== "in_progress" && lastAttempt.completed_at) {
       // Attempt 3 has NO cooldown (mirror AWS policy)
@@ -79,6 +91,7 @@ export async function GET() {
 
   return NextResponse.json({
     eligible,
+    isBypass,
     completedLessons,
     totalLessons,
     attemptsUsed,
