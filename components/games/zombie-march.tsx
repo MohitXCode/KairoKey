@@ -105,43 +105,39 @@ export default function ZombieMarchGame() {
   const gameLoop = useCallback((ts: number) => {
     if (gsRef.current !== "playing") return;
 
-    const delta = lastTsRef.current ? (ts - lastTsRef.current) / 1000 : 0;
+    const delta = lastTsRef.current ? (ts - lastTsRef.current) / 1000 : 0.016;
     lastTsRef.current = ts;
 
+    // Work directly off the ref — never rely on setState(fn) for side effects
+    const prev = zombiesRef.current;
     let breachers = 0;
+    const next: ZombieData[] = [];
 
-    setZombies(prev => {
-      const next: ZombieData[] = [];
-
-      for (const z of prev) {
-        // Remove dying zombies after 350 ms
-        if (z.state === "dying") {
-          if (z.dieAt && ts - z.dieAt > 350) continue;
-          next.push(z);
-          continue;
-        }
-        if (z.state === "breached") continue; // already removed via timeout
-
-        // Move
-        const nx = z.x - z.speed * delta;
-        if (nx <= BASE_X) {
-          breachers++;
-          // Schedule removal
-          const zid_ = z.id;
-          setTimeout(() => setZombies(p => p.filter(z2 => z2.id !== zid_)), 200);
-          next.push({ ...z, x: BASE_X, state: "breached" });
-        } else {
-          next.push({ ...z, x: nx });
-        }
+    for (const z of prev) {
+      if (z.state === "dying") {
+        // Remove after 350 ms die animation
+        if (z.dieAt && ts - z.dieAt > 350) continue;
+        next.push(z);
+        continue;
       }
+      if (z.state === "breached") continue; // already counted, skip
 
-      zombiesRef.current = next;
-      return next;
-    });
+      const nx = z.x - z.speed * delta;
+      if (nx <= BASE_X) {
+        // Breached — count it, drop from array immediately
+        breachers++;
+      } else {
+        next.push({ ...z, x: nx });
+      }
+    }
 
+    // Update ref and React state
+    zombiesRef.current = next;
+    setZombies([...next]);
+
+    // Breach is now computed synchronously — safe to call immediately
     if (breachers > 0) {
-      // Defer to avoid state-batching conflict inside setState
-      setTimeout(() => onBreach(breachers), 0);
+      onBreach(breachers);
     }
 
     rafRef.current = requestAnimationFrame(gameLoop);
@@ -207,12 +203,11 @@ export default function ZombieMarchGame() {
     setInput("");
     const now = performance.now();
 
-    // Mark dying
-    setZombies(p => {
-      const n = p.map(z => z.id === match.id ? { ...z, state: "dying" as const, dieAt: now } : z);
-      zombiesRef.current = n;
-      return n;
-    });
+    // Update ref directly so gameLoop sees the change immediately
+    zombiesRef.current = zombiesRef.current.map(z =>
+      z.id === match.id ? { ...z, state: "dying" as const, dieAt: now } : z
+    );
+    setZombies([...zombiesRef.current]);
 
     const pts = Math.round(match.word.length * 12 * (1 + waveRef.current * 0.12));
     scoreRef.current += pts;
