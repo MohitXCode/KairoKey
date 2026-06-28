@@ -794,7 +794,9 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
 
   // ── Scroll cursor into view on each keystroke ─────────────────
   useEffect(() => {
-    if (status !== "active") return;
+    // Only scroll after the user has actually started typing (position > 0).
+    // This prevents the page from jumping down when content first loads.
+    if (status !== "active" || position === 0) return;
     const cursor = containerRef.current?.querySelector(".char-cursor");
     // "instant" avoids micro-jitter that "smooth" causes on space keystroke
     cursor?.scrollIntoView({ block: "nearest", behavior: "instant" as ScrollBehavior });
@@ -1434,7 +1436,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
           fontFamily: fontFamily,
           minHeight: `${boardHeight}px`,
         }}
-        onFocus={() => inputRef.current?.focus()}
+        onFocus={() => inputRef.current?.focus({ preventScroll: true })}
       >
         {loadState === "loading" && (
           <div className="flex flex-col gap-2.5 py-10 px-2">
