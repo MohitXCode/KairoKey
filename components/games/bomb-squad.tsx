@@ -53,12 +53,13 @@ export default function BombSquadGame() {
   const [waveMsg, setWaveMsg] = useState("");
   const [best, setBest]       = useState(0);
 
-  const inputRef  = useRef<HTMLInputElement>(null);
-  const tickRef   = useRef<ReturnType<typeof setInterval> | null>(null);
-  const livesRef  = useRef(3);
-  const gsRef     = useRef<GS>("idle");
-  const waveRef   = useRef(1);
-  const scoreRef  = useRef(0);
+  const inputRef         = useRef<HTMLInputElement>(null);
+  const tickRef           = useRef<ReturnType<typeof setInterval> | null>(null);
+  const livesRef          = useRef(3);
+  const gsRef             = useRef<GS>("idle");
+  const waveRef           = useRef(1);
+  const scoreRef          = useRef(0);
+  const wavePopulatedRef  = useRef(false); // true once bombs spawn for a wave
 
   useEffect(() => { livesRef.current = lives; }, [lives]);
   useEffect(() => { gsRef.current    = gs;    }, [gs]);
@@ -104,17 +105,29 @@ export default function BombSquadGame() {
     return () => { if (tickRef.current) clearInterval(tickRef.current); };
   }, [gs, onBoom]);
 
-  // Wave complete
+  // Wave complete — fires whenever bombs array changes while playing
   useEffect(() => {
-    if (gs !== "playing" || bombs.length === 0) return;
-    const live = bombs.filter(b => b.state === "active" || b.state === "defusing");
-    if (live.length === 0) {
+    if (gs !== "playing") return;
+
+    // Mark wave as populated once we have bombs
+    if (bombs.length > 0) {
+      wavePopulatedRef.current = true;
+    }
+
+    // Trigger wave_done only after we've seen bombs AND they're all gone
+    if (!wavePopulatedRef.current) return;
+
+    const stillActive = bombs.filter(b => b.state === "active" || b.state === "defusing");
+    if (stillActive.length === 0) {
+      wavePopulatedRef.current = false; // reset for next wave
       setGs("wave_done");
       setWaveMsg(`Wave ${waveRef.current} cleared!`);
       const nextW = waveRef.current + 1;
       setTimeout(() => {
-        setWave(nextW); setBombs(spawn(nextW));
-        setGs("playing"); setInput("");
+        setWave(nextW);
+        setBombs(spawn(nextW));
+        setGs("playing");
+        setInput("");
         inputRef.current?.focus();
       }, 1900);
     }
