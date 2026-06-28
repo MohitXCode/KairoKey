@@ -2,12 +2,12 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Navbar } from "@/components/ui/navbar";
 import { Footer } from "@/components/ui/footer";
-import { CloudRain, Zap, Crosshair, ArrowRight } from "lucide-react";
+import { CloudRain, Zap, Crosshair, Bomb, ArrowRight } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "Games | KairoKey",
   description:
-    "Sharpen your speed and accuracy with KairoKey's typing mini-games — Word Rain, Speed Burst, and Accuracy Laser.",
+    "Sharpen your speed and accuracy with KairoKey's typing mini-games — Word Rain, Speed Burst, Accuracy Laser, and Bomb Squad.",
 };
 
 const GAMES = [
@@ -50,7 +50,22 @@ const GAMES = [
     badge: "Precision",
     badgeBg: "bg-rose-500/10 text-rose-400",
   },
+  {
+    slug: "bomb-squad",
+    icon: Bomb,
+    title: "Bomb Squad",
+    tagline: "Defuse or die. The clock never stops.",
+    description:
+      "Multiple ticking bombs appear — each shows a word. Type it to defuse. Miss the timer and it explodes. Waves get faster, words get harder. How far can you go?",
+    color: "from-violet-500/20 to-purple-600/20",
+    border: "border-violet-500/30 hover:border-violet-400/60",
+    iconColor: "text-violet-400",
+    badge: "Survival",
+    badgeBg: "bg-violet-500/10 text-violet-400",
+    isNew: true,
+  },
 ];
+
 
 export default function GamesPage() {
   return (
@@ -76,9 +91,10 @@ export default function GamesPage() {
 
         {/* Game cards */}
         <section className="container-main pb-24">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
             {GAMES.map((game) => {
               const Icon = game.icon;
+              const isNew = (game as { isNew?: boolean }).isNew;
               return (
                 <Link
                   key={game.slug}
@@ -91,37 +107,33 @@ export default function GamesPage() {
                     className={`absolute inset-0 rounded-xl bg-gradient-to-br ${game.color} opacity-40 pointer-events-none`}
                   />
 
+                  {/* NEW badge */}
+                  {isNew && (
+                    <span className="absolute top-3 right-3 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-400 border border-violet-500/30 z-10">
+                      NEW
+                    </span>
+                  )}
+
                   {/* Content */}
                   <div className="relative z-10 flex flex-col flex-1">
                     {/* Icon + badge row */}
                     <div className="flex items-start justify-between mb-5">
-                      <div
-                        className={`p-3 rounded-lg bg-background/60 ${game.iconColor}`}
-                      >
+                      <div className={`p-3 rounded-lg bg-background/60 ${game.iconColor}`}>
                         <Icon size={26} />
                       </div>
-                      <span
-                        className={`text-xs font-mono font-medium px-2.5 py-1 rounded-full border border-current/20 ${game.badgeBg}`}
-                      >
+                      <span className={`text-xs font-mono font-medium px-2.5 py-1 rounded-full border border-current/20 ${game.badgeBg}`}>
                         {game.badge}
                       </span>
                     </div>
 
                     {/* Title */}
                     <h2 className="text-xl font-bold mb-1">{game.title}</h2>
-                    <p className={`text-sm font-mono mb-3 ${game.iconColor}`}>
-                      {game.tagline}
-                    </p>
-                    <p className="text-muted-foreground text-sm leading-relaxed flex-1">
-                      {game.description}
-                    </p>
+                    <p className={`text-sm font-mono mb-3 ${game.iconColor}`}>{game.tagline}</p>
+                    <p className="text-muted-foreground text-sm leading-relaxed flex-1">{game.description}</p>
 
                     {/* CTA */}
-                    <div
-                      className={`mt-6 flex items-center gap-2 text-sm font-medium ${game.iconColor} group-hover:gap-3 transition-all`}
-                    >
-                      Play now
-                      <ArrowRight size={14} />
+                    <div className={`mt-6 flex items-center gap-2 text-sm font-medium ${game.iconColor} group-hover:gap-3 transition-all`}>
+                      Play now <ArrowRight size={14} />
                     </div>
                   </div>
                 </Link>
