@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Download, Share2, Check } from "lucide-react";
+import { Download, Share2, Check, Flame, BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface CertificateCardProps {
@@ -579,21 +579,28 @@ export function CertificateCard({
           {/* Divider */}
           <div className="w-full h-px" style={{ background: "#d8d4ce" }} />
 
-          {/* Stats — streak + sessions only (date is shown as Date of Issue below) */}
-          <div className="flex items-center gap-6 font-mono text-[10px]" style={{ color: T.dimmed }}>
-            <span>🔥 {longestStreak}-day best streak</span>
-            <span>📋 {totalSessions} sessions</span>
+          {/* Stats — Lucide icons matching site design DNA */}
+          <div className="flex items-center gap-4 font-mono text-[10px]" style={{ color: T.dimmed }}>
+            <span className="flex items-center gap-1">
+              <Flame size={9} style={{ color: "#f97316" }} />
+              {longestStreak}-day streak
+            </span>
+            <span style={{ color: "#d8d4ce" }}>·</span>
+            <span className="flex items-center gap-1">
+              <BookOpen size={9} />
+              {totalSessions} sessions
+            </span>
           </div>
 
-          {/* Bottom row: Date of Issue (left) + cert ID (right) */}
-          <div className="w-full flex items-start justify-between gap-4">
+          {/* Bottom row: cert ID (left) + Date of Issue (right) — mirrors canvas */}
+          <div className="w-full flex items-end justify-between gap-4">
             <div className="flex flex-col gap-0.5 text-left">
-              <p className="font-mono text-[9px]" style={{ color: T.subtle }}>Date of Issue</p>
-              <p className="font-mono font-bold text-[10px]" style={{ color: T.muted }}>{today}</p>
-            </div>
-            <div className="flex flex-col items-end gap-0.5">
               <p className="font-mono text-[9px]" style={{ color: T.dimmed }}>kairokey.space</p>
               <p className="font-mono text-[8px] tracking-wider" style={{ color: T.dimmed }}>{certId}</p>
+            </div>
+            <div className="flex flex-col items-end gap-0.5 text-right">
+              <p className="font-mono text-[8px] uppercase tracking-widest" style={{ color: T.subtle }}>Issued on</p>
+              <p className="font-mono font-bold text-[10px]" style={{ color: T.muted }}>{today}</p>
             </div>
           </div>
 
