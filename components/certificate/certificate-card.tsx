@@ -390,14 +390,68 @@ export function CertificateCard({
       ctx.lineWidth = 1;
       ctx.stroke();
 
-      // ── Stats row — clean text, no emojis ──────────────────────────
-      ctx.font = "11px 'JetBrains Mono', monospace";
-      ctx.fillStyle = T.dimmed;
-      ctx.textAlign = "center";
-      ctx.fillText(
-        `${longestStreak}-day streak  ·  ${totalSessions} sessions`,
-        W / 2, 554
-      );
+      // ── Stats row — Lucide icons via Path2D (matches preview exactly) ──
+      {
+        const ICON = 10;      // rendered icon size (px)
+        const GAP  = 4;       // icon → text gap
+        const streakTxt = `${longestStreak}-day streak`;
+        const sessTxt   = `${totalSessions} sessions`;
+        const dot       = "  ·  ";
+
+        ctx.font = "11px 'JetBrains Mono', monospace";
+        const sw = ctx.measureText(streakTxt).width;
+        const dw = ctx.measureText(dot).width;
+        const tw = ctx.measureText(sessTxt).width;
+        const groupW = (ICON + GAP) * 2 + sw + dw + tw;
+
+        let rx = W / 2 - groupW / 2;
+        const ry = 554;
+
+        // ── Flame icon (orange) ──────────────────────────────────
+        ctx.save();
+        const fScl = ICON / 24;
+        ctx.translate(rx, ry - ICON * 0.82);
+        ctx.scale(fScl, fScl);
+        ctx.fillStyle = "#f97316";
+        ctx.fill(new Path2D(
+          "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 " +
+          ".5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3" +
+          "a2.5 2.5 0 0 0 2.5 3z"
+        ));
+        ctx.restore();
+        rx += ICON + GAP;
+
+        // ── Streak text ─────────────────────────────────────────
+        ctx.textAlign = "left";
+        ctx.fillStyle = T.dimmed;
+        ctx.fillText(streakTxt, rx, ry);
+        rx += sw;
+
+        // ── Dot separator ───────────────────────────────────────
+        ctx.fillText(dot, rx, ry);
+        rx += dw;
+
+        // ── BookOpen icon (charcoal) ─────────────────────────────
+        ctx.save();
+        const bScl = ICON / 24;
+        ctx.translate(rx, ry - ICON * 0.82);
+        ctx.scale(bScl, bScl);
+        ctx.strokeStyle = T.dimmed;
+        ctx.lineWidth   = 2;
+        ctx.lineCap     = "round";
+        ctx.lineJoin    = "round";
+        ctx.stroke(new Path2D("M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"));
+        ctx.stroke(new Path2D("M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"));
+        ctx.restore();
+        rx += ICON + GAP;
+
+        // ── Sessions text ───────────────────────────────────────
+        ctx.textAlign = "left";
+        ctx.fillStyle = T.dimmed;
+        ctx.fillText(sessTxt, rx, ry);
+        ctx.textAlign = "center";
+      }
+
 
       // ── Signature (left) + Date of Issue (right) ───────────────────
       drawSignature(ctx, 72, 620);
