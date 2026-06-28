@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -31,18 +31,65 @@ export function ChapterPractice({ chapterDef, isBoss, wpmGate, myAttempts }: Pro
   const [difficulty, setDifficulty] = useState<CurriculumDifficulty>(isBoss ? "boss" : "medium");
   const [state, setState]           = useState<PracticeState>("selecting");
   const [content, setContent]       = useState<string>("");
-  const [input, setInput]           = useState<string>("");
+  const [typed, setTyped]           = useState<string>("");       // what user has typed so far
   const [startTime, setStartTime]   = useState<number>(0);
-  const [result, setResult]         = useState<{ wpm: number; accuracy: number; cleared: boolean; unlocked_next: boolean; next_chapter: number | null; remediation_needed: boolean } | null>(null);
+  const [result, setResult]         = useState<{
+    wpm: number; accuracy: number; cleared: boolean;
+    unlocked_next: boolean; next_chapter: number | null; remediation_needed: boolean;
+  } | null>(null);
   const [errorMsg, setErrorMsg]     = useState<string>("");
 
   // Keyboard fallback tracking
   const [keyboardShown, setKeyboardShown] = useState(chapterDef.keyboard_visible_default);
   const [keyboardUsed, setKeyboardUsed]   = useState(false);
 
+  // Hidden input ref — captures keyboard events without browser interference
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // ── Focus hidden input whenever practicing ────────────────────────────
+  useEffect(() => {
+    if (state === "practicing") {
+      inputRef.current?.focus({ preventScroll: true });
+    }
+  }, [state]);
+
+  // ── Global keydown handler ────────────────────────────────────────────
+  useEffect(() => {
+    if (state !== "practicing") return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      // Ignore modifier-only keys
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.length > 1 && e.key !== "Backspace" && e.key !== "Enter") return;
+
+      e.preventDefault();
+
+      setTyped(prev => {
+        if (e.key === "Backspace") {
+          return prev.slice(0, -1);
+        }
+
+        const ch = e.key === "Enter" ? "\n" : e.key;
+        const next = prev + ch;
+
+        // Finished when we've matched every character
+        if (next.length >= content.length) {
+          // Schedule finishSession outside state updater
+          setTimeout(() => finishSession(next), 0);
+          return next;
+        }
+        return next;
+      });
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, content]);
+
   const loadContent = useCallback(async () => {
     setState("loading");
-    setInput("");
+    setTyped("");
     try {
       const res = await fetch(
         `/api/curriculum/content?chapter=${chapterDef.chapter}&difficulty=${difficulty}`
@@ -59,28 +106,21 @@ export function ChapterPractice({ chapterDef, isBoss, wpmGate, myAttempts }: Pro
     }
   }, [chapterDef.chapter, difficulty]);
 
-  const handleInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const val = e.target.value;
-    setInput(val);
-
-    // Finished when typed length matches content length
-    if (val.length >= content.length) {
-      finishSession(val);
-    }
-  };
-
-  const finishSession = async (typed: string) => {
+  const finishSession = async (finalTyped: string) => {
     const duration_ms = Date.now() - startTime;
     const minutes     = duration_ms / 60000;
 
-    // WPM: words = chars / 5
-    const wpm = Math.round((typed.length / 5) / Math.max(minutes, 0.01));
+    // Only count characters the user actually typed up to content length
+    const len     = Math.min(finalTyped.length, content.length);
+    const charCount = len; // characters typed (capped at passage length)
 
-    // Accuracy: compare typed vs content
+    // WPM: words = chars typed / 5
+    const wpm = Math.round((charCount / 5) / Math.max(minutes, 0.01));
+
+    // Accuracy: compare each typed char vs expected
     let correct = 0;
-    const len = Math.min(typed.length, content.length);
     for (let i = 0; i < len; i++) {
-      if (typed[i] === content[i]) correct++;
+      if (finalTyped[i] === content[i]) correct++;
     }
     const accuracy = Math.round((correct / Math.max(content.length, 1)) * 100);
 
@@ -116,7 +156,14 @@ export function ChapterPractice({ chapterDef, isBoss, wpmGate, myAttempts }: Pro
         remediation_chapter: number | null;
       };
 
-      setResult({ wpm, accuracy, cleared: data.cleared, unlocked_next: data.unlocked_next, next_chapter: data.next_chapter, remediation_needed: data.remediation_needed });
+      setResult({
+        wpm,
+        accuracy,
+        cleared:            data.cleared,
+        unlocked_next:      data.unlocked_next,
+        next_chapter:       data.next_chapter,
+        remediation_needed: data.remediation_needed,
+      });
       setState("result");
 
       if (data.graduated) {
@@ -128,15 +175,15 @@ export function ChapterPractice({ chapterDef, isBoss, wpmGate, myAttempts }: Pro
     }
   };
 
-  // Colour-code each character as typed
+  // ── Render passage with per-character colouring ─────────────────────
   const renderContent = () => {
     return content.split("").map((char, i) => {
       let cls = "text-muted-foreground/40"; // not yet typed
-      if (i < input.length) {
-        cls = input[i] === char ? "text-foreground" : "text-red-500 bg-red-500/10";
+      if (i < typed.length) {
+        cls = typed[i] === char ? "text-foreground" : "text-red-500 bg-red-500/10";
       }
-      if (i === input.length) {
-        cls = "border-b-2 border-primary text-foreground"; // cursor
+      if (i === typed.length) {
+        cls = "border-b-2 border-primary text-foreground animate-pulse"; // cursor
       }
       return (
         <span key={i} className={cls}>
@@ -146,7 +193,7 @@ export function ChapterPractice({ chapterDef, isBoss, wpmGate, myAttempts }: Pro
     });
   };
 
-  // ── Difficulty selector ────────────────────────────────────────────────
+  // ── Difficulty selector ──────────────────────────────────────────────
   if (state === "selecting") {
     const bestAttempt = myAttempts.filter(a => a.cleared).sort((a, b) => b.wpm - a.wpm)[0];
 
@@ -262,7 +309,7 @@ export function ChapterPractice({ chapterDef, isBoss, wpmGate, myAttempts }: Pro
           <div className="rounded-xl border p-4 text-left" style={{ borderColor: "var(--tip-border)", background: "var(--tip-bg)", color: "var(--tip-text)" }}>
             <p className="text-sm font-semibold mb-1">💡 Practice drill recommended</p>
             <p className="text-xs opacity-80">
-              You've attempted this boss chapter a few times. A targeted drill has been prepared
+              You&apos;ve attempted this boss chapter a few times. A targeted drill has been prepared
               to strengthen the specific characters giving you trouble. Complete it, then retry.
             </p>
           </div>
@@ -287,8 +334,19 @@ export function ChapterPractice({ chapterDef, isBoss, wpmGate, myAttempts }: Pro
   }
 
   // ── Practicing ───────────────────────────────────────────────────────
+  const progress = content.length > 0 ? Math.min(100, (typed.length / content.length) * 100) : 0;
+
   return (
     <div className="space-y-4">
+      {/* Hidden input to capture keystrokes without browser interference */}
+      <input
+        ref={inputRef}
+        className="sr-only"
+        aria-hidden="true"
+        readOnly
+        tabIndex={-1}
+      />
+
       {/* Header label */}
       <div className="flex items-center justify-between text-xs font-mono text-muted-foreground">
         <span className="uppercase tracking-widest">Unit {chapterDef.unit} · Chapter {chapterDef.chapter} of 100</span>
@@ -307,29 +365,24 @@ export function ChapterPractice({ chapterDef, isBoss, wpmGate, myAttempts }: Pro
         </div>
       )}
 
-      {/* Passage display */}
-      <div className="rounded-xl border border-border/40 bg-card/30 p-5 font-mono text-sm leading-relaxed min-h-[120px]">
+      {/* Passage display — click to re-focus */}
+      <div
+        className="rounded-xl border border-border/40 bg-card/30 p-5 font-mono text-sm leading-relaxed min-h-[120px] cursor-text"
+        onClick={() => inputRef.current?.focus({ preventScroll: true })}
+      >
         {renderContent()}
       </div>
 
-      {/* Input area */}
-      <textarea
-        autoFocus
-        value={input}
-        onChange={handleInput}
-        className="w-full rounded-xl border border-border bg-card font-mono text-sm p-4 resize-none outline-none focus:ring-2 focus:ring-primary/40 min-h-[100px]"
-        placeholder="Start typing..."
-        spellCheck={false}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-      />
+      {/* Click-to-type hint */}
+      <p className="text-[11px] text-muted-foreground/50 font-mono text-center">
+        Just start typing — no need to click the text area
+      </p>
 
-      {/* Progress */}
+      {/* Progress bar */}
       <div className="h-1 w-full rounded-full bg-muted overflow-hidden">
         <div
-          className="h-full rounded-full bg-primary transition-all"
-          style={{ width: `${Math.min(100, (input.length / content.length) * 100)}%` }}
+          className="h-full rounded-full bg-primary transition-all duration-75"
+          style={{ width: `${progress}%` }}
         />
       </div>
 
