@@ -390,31 +390,27 @@ export function CertificateCard({
       ctx.lineWidth = 1;
       ctx.stroke();
 
-      // ── Stats row ──────────────────────────────────────────────
-      const stats = [
-        `🔥 ${longestStreak}-day best streak`,
-        `📋 ${totalSessions} sessions`,
-        `📅 ${today}`,
-      ];
+      // ── Stats row — clean text, no emojis ──────────────────────────
       ctx.font = "11px 'JetBrains Mono', monospace";
       ctx.fillStyle = T.dimmed;
-      const sW = (W - 120) / stats.length;
-      stats.forEach((s, i) => ctx.fillText(s, 60 + sW * i + sW / 2, 554));
-
-      // ── Signature + Date of Issue ─────────────────────────────────
-      drawSignature(ctx, 72, 620);
-      // Date of issue (right of signature area)
-      ctx.textAlign = "left";
-      ctx.font = "10px 'JetBrains Mono', monospace";
-      ctx.fillStyle = T.subtle;
-      ctx.fillText("Date of Issue", 72, 650);
-      ctx.font = "bold 11px 'JetBrains Mono', monospace";
-      ctx.fillStyle = T.muted;
-      ctx.fillText(today, 72, 664);
       ctx.textAlign = "center";
+      ctx.fillText(
+        `${longestStreak}-day streak  ·  ${totalSessions} sessions`,
+        W / 2, 554
+      );
 
-      // ── Stamp (smaller, bg-stripped) ───────────────────────────────
-      await drawStamp(ctx, W - 105, 640, accent);
+      // ── Signature (left) + Date of Issue (right) ───────────────────
+      drawSignature(ctx, 72, 620);
+
+      // "ISSUED ON" label + date — right-aligned, opposite the signature
+      ctx.textAlign = "right";
+      ctx.font = "9px 'JetBrains Mono', monospace";
+      ctx.fillStyle = T.subtle;
+      ctx.fillText("ISSUED ON", W - 72, 608);
+      ctx.font = "bold 12px 'JetBrains Mono', monospace";
+      ctx.fillStyle = T.muted;
+      ctx.fillText(today, W - 72, 626);
+      ctx.textAlign = "center";
 
 
       // ── Footer ────────────────────────────────────────────────────
