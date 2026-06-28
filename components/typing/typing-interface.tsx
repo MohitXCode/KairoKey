@@ -8,6 +8,7 @@ import React, {
   useMemo,
 } from "react";
 import { RotateCcw, Loader2, Volume2, VolumeX, Info, Timer, Clock, Palette, ChevronDown, ChevronUp } from "lucide-react";
+import * as Select from "@radix-ui/react-select";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useTypingSession } from "@/hooks/use-typing-session";
@@ -850,20 +851,19 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   return (
     <div className="container-main py-8 md:py-12 flex flex-col gap-6">
 
-      {/* ── Compact single-row settings toolbar (shown when idle) ── */}
+      {/* ── Settings toolbar (shown when idle) ── */}
       {status === "idle" && loadState === "ready" && (
         <div className="flex flex-col gap-2">
 
-          {/* Single scrollable toolbar: all groups on one line */}
-          <div className="flex items-center gap-0 overflow-x-auto pb-1 scrollbar-none">
+          <div className="flex items-center gap-2 flex-wrap">
 
             {/* ⏱ TIME */}
-            <div className="flex items-center gap-1 shrink-0">
-              <span className="text-[10px] font-mono text-muted-foreground/50 uppercase tracking-widest mr-1 shrink-0">time</span>
+            <div className="flex items-center gap-1 rounded-md border border-border px-2 py-1">
+              <Clock size={11} className="text-muted-foreground/50 mr-1 shrink-0" />
               <button
                 onClick={() => { setTimeLimit(null); setTimeLeft(null); setShowCustomInput(false); }}
                 className={cn(
-                  "px-2.5 py-1 rounded text-xs font-mono transition-all",
+                  "px-2 py-0.5 rounded text-xs font-mono transition-all",
                   timeLimit === null && !showCustomInput
                     ? "bg-foreground text-background"
                     : "text-muted-foreground hover:text-foreground"
@@ -878,7 +878,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
                     key={preset.label}
                     onClick={() => handlePresetSelect(preset.seconds)}
                     className={cn(
-                      "px-2.5 py-1 rounded text-xs font-mono transition-all whitespace-nowrap",
+                      "px-2 py-0.5 rounded text-xs font-mono transition-all whitespace-nowrap",
                       isActive
                         ? "bg-foreground text-background"
                         : "text-muted-foreground hover:text-foreground"
@@ -895,31 +895,28 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
                     value={customMinutes}
                     onChange={(e) => setCustomMinutes(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") handleCustomConfirm(); }}
-                    className="w-12 px-1.5 py-1 rounded border border-border bg-background text-xs font-mono text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    className="w-12 px-1.5 py-0.5 rounded border border-border bg-background text-xs font-mono focus:outline-none focus:ring-1 focus:ring-ring"
                     placeholder="min"
                     autoFocus
                   />
                   <button
                     onClick={handleCustomConfirm}
-                    className="px-2 py-1 rounded border border-border text-xs font-mono hover:bg-accent transition-colors"
+                    className="px-1.5 py-0.5 rounded border border-border text-xs font-mono hover:bg-accent transition-colors"
                   >✓</button>
                 </div>
               )}
             </div>
 
-            {/* Divider */}
-            <span className="mx-3 h-4 w-px bg-border shrink-0" />
-
             {/* 🎯 DIFFICULTY */}
-            <div className="flex items-center gap-1 shrink-0">
-              <span className="text-[10px] font-mono text-muted-foreground/50 uppercase tracking-widest mr-1 shrink-0">diff</span>
+            <div className="flex items-center gap-1 rounded-md border border-border px-2 py-1">
+              <span className="text-[10px] font-mono text-muted-foreground/40 uppercase tracking-widest mr-1 shrink-0">diff</span>
               {DIFFICULTY_PRESETS.map((preset) => (
                 <button
                   key={preset.value}
                   onClick={() => setDifficulty(preset.value)}
                   title={preset.description}
                   className={cn(
-                    "px-2.5 py-1 rounded text-xs font-mono transition-all",
+                    "px-2 py-0.5 rounded text-xs font-mono transition-all",
                     difficulty === preset.value
                       ? "bg-foreground text-background"
                       : "text-muted-foreground hover:text-foreground"
@@ -930,66 +927,90 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
               ))}
             </div>
 
-            {/* Language + Category — code mode only */}
+            {/* 🌐 LANGUAGE dropdown — code mode only */}
             {typingMode === "code" && (
-              <>
-                {/* Divider */}
-                <span className="mx-3 h-4 w-px bg-border shrink-0" />
-
-                {/* 🌐 LANGUAGE */}
-                <div className="flex items-center gap-1 shrink-0">
-                  <span className="text-[10px] font-mono text-muted-foreground/50 uppercase tracking-widest mr-1 shrink-0">lang</span>
-                  {CODE_LANGUAGES.map((lang) => (
-                    <button
-                      key={lang.value}
-                      onClick={() => setCodeLang(lang.value)}
-                      className={cn(
-                        "px-2.5 py-1 rounded text-xs font-mono transition-all",
-                        codeLang === lang.value
-                          ? "bg-foreground text-background"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {lang.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Divider */}
-                <span className="mx-3 h-4 w-px bg-border shrink-0" />
-
-                {/* 📁 CATEGORY */}
-                <div className="flex items-center gap-1 shrink-0">
-                  <span className="text-[10px] font-mono text-muted-foreground/50 uppercase tracking-widest mr-1 shrink-0">cat</span>
-                  {CODE_SUB_CATEGORY_OPTIONS.map((cat) => (
-                    <button
-                      key={cat.value}
-                      onClick={() => setCodeSubCategory(cat.value)}
-                      title={cat.description}
-                      className={cn(
-                        "px-2.5 py-1 rounded text-xs font-mono transition-all",
-                        codeSubCategory === cat.value
-                          ? "bg-foreground text-background"
-                          : "text-muted-foreground hover:text-foreground"
-                      )}
-                    >
-                      {cat.label}
-                    </button>
-                  ))}
-                </div>
-              </>
+              <Select.Root value={codeLang} onValueChange={setCodeLang}>
+                <Select.Trigger
+                  className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-mono text-foreground bg-background hover:border-foreground/40 transition-colors focus:outline-none focus:ring-1 focus:ring-ring data-[state=open]:border-foreground/60 min-w-[100px]"
+                  aria-label="Language"
+                >
+                  <span className="text-[10px] text-muted-foreground/40 uppercase tracking-widest">lang</span>
+                  <Select.Value />
+                  <ChevronDown size={11} className="ml-auto text-muted-foreground" />
+                </Select.Trigger>
+                <Select.Portal>
+                  <Select.Content
+                    className="z-50 min-w-[140px] overflow-hidden rounded-md border border-border bg-background shadow-lg"
+                    position="popper"
+                    sideOffset={6}
+                  >
+                    <Select.Viewport className="p-1">
+                      {CODE_LANGUAGES.map((lang) => (
+                        <Select.Item
+                          key={lang.value}
+                          value={lang.value}
+                          className="flex items-center gap-2 px-3 py-1.5 text-xs font-mono text-foreground rounded cursor-pointer select-none outline-none hover:bg-accent data-[highlighted]:bg-accent data-[state=checked]:font-semibold"
+                        >
+                          <Select.ItemText>{lang.label}</Select.ItemText>
+                          <Select.ItemIndicator className="ml-auto">
+                            <span className="text-foreground text-[10px]">✓</span>
+                          </Select.ItemIndicator>
+                        </Select.Item>
+                      ))}
+                    </Select.Viewport>
+                  </Select.Content>
+                </Select.Portal>
+              </Select.Root>
             )}
+
+            {/* 📁 CATEGORY dropdown — code mode only */}
+            {typingMode === "code" && (
+              <Select.Root value={codeSubCategory} onValueChange={setCodeSubCategory}>
+                <Select.Trigger
+                  className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-mono text-foreground bg-background hover:border-foreground/40 transition-colors focus:outline-none focus:ring-1 focus:ring-ring data-[state=open]:border-foreground/60 min-w-[120px]"
+                  aria-label="Category"
+                >
+                  <span className="text-[10px] text-muted-foreground/40 uppercase tracking-widest">cat</span>
+                  <Select.Value />
+                  <ChevronDown size={11} className="ml-auto text-muted-foreground" />
+                </Select.Trigger>
+                <Select.Portal>
+                  <Select.Content
+                    className="z-50 min-w-[200px] overflow-hidden rounded-md border border-border bg-background shadow-lg"
+                    position="popper"
+                    sideOffset={6}
+                  >
+                    <Select.Viewport className="p-1">
+                      {CODE_SUB_CATEGORY_OPTIONS.map((cat) => (
+                        <Select.Item
+                          key={cat.value}
+                          value={cat.value}
+                          className="flex items-start gap-2 px-3 py-2 text-xs font-mono text-foreground rounded cursor-pointer select-none outline-none hover:bg-accent data-[highlighted]:bg-accent data-[state=checked]:font-semibold"
+                        >
+                          <div>
+                            <Select.ItemText>{cat.label}</Select.ItemText>
+                            <p className="text-[10px] text-muted-foreground font-normal mt-0.5">{cat.description}</p>
+                          </div>
+                          <Select.ItemIndicator className="ml-auto mt-0.5">
+                            <span className="text-foreground text-[10px]">✓</span>
+                          </Select.ItemIndicator>
+                        </Select.Item>
+                      ))}
+                    </Select.Viewport>
+                  </Select.Content>
+                </Select.Portal>
+              </Select.Root>
+            )}
+
           </div>
 
-          {/* Single context hint line — shows relevant info for current selection */}
-          <p className="text-xs text-muted-foreground/60 font-mono">
-            {timeLimit !== null
-              ? <><Clock size={10} className="inline mr-1 opacity-50" />Timer starts on first keystroke{useStreamingMode ? " · streams as you type" : ""} · </>
-              : null}
-            {typingMode === "code"
-              ? CODE_SUB_CATEGORY_OPTIONS.find(c => c.value === codeSubCategory)?.description
-              : DIFFICULTY_PRESETS.find(d => d.value === difficulty)?.description}
-          </p>
+          {/* Context hint */}
+          {(timeLimit !== null || typingMode === "code") && (
+            <p className="text-xs text-muted-foreground/50 font-mono">
+              {timeLimit !== null && <><Clock size={10} className="inline mr-1 opacity-50" />Timer starts on first keystroke{useStreamingMode ? " · streams as you type" : ""}{typingMode === "code" ? " · " : ""}</>}
+              {typingMode === "code" && CODE_SUB_CATEGORY_OPTIONS.find(c => c.value === codeSubCategory)?.description}
+            </p>
+          )}
 
         </div>
       )}
