@@ -10,7 +10,9 @@ interface CertificateCardProps {
   accuracy:      number;
   totalSessions: number;
   longestStreak: number;
-  certId:        string;  // e.g. "KK-3F2A8B1C-202606-A4B9C2D1"
+  certId:        string;
+  /** Date string from the SERVER — e.g. "June 28, 2026" — never trust client clock */
+  issueDate:     string;
 }
 
 // ── KairoKey light-mode design tokens ──────────────────────────
@@ -257,15 +259,14 @@ function drawSignature(ctx: CanvasRenderingContext2D, x: number, baseY: number) 
 
 // ── Main component ───────────────────────────────────────────────
 export function CertificateCard({
-  name, wpm, accuracy, totalSessions, longestStreak, certId,
+  name, wpm, accuracy, totalSessions, longestStreak, certId, issueDate,
 }: CertificateCardProps) {
   const [copied, setCopied]           = useState(false);
   const [downloading, setDownloading] = useState(false);
 
   const { tier, accent }  = getTier(wpm);
-  const today = new Date().toLocaleDateString("en-US", {
-    year: "numeric", month: "long", day: "numeric",
-  });
+  // Use server-provided issueDate — never the client device clock
+  const today = issueDate;
   const aiMessage = getMessage(wpm, accuracy, totalSessions);
 
   // ── Canvas download (2× retina) ─────────────────────────────────

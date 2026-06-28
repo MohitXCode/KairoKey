@@ -41,9 +41,13 @@ export default async function CertificatePage() {
     ? Math.round(sessionList.reduce((s, x) => s + x.accuracy, 0) / totalSessions)
     : 0;
 
-  const name    = profile?.display_name ?? user.email?.split("@")[0] ?? "Typist";
-  // Deterministic cert ID — no DB row created
-  const certId  = generateCertId(user.id);
+  const name     = profile?.display_name ?? user.email?.split("@")[0] ?? "Typist";
+  // Cert ID — deterministic, no DB row created
+  const certId   = generateCertId(user.id);
+  // Date from the SERVER clock — never trust the client device's date
+  const issueDate = new Date().toLocaleDateString("en-US", {
+    year: "numeric", month: "long", day: "numeric",
+  });
 
   return (
     <>
@@ -65,6 +69,7 @@ export default async function CertificatePage() {
             totalSessions={totalSessions}
             longestStreak={profile?.longest_streak ?? 0}
             certId={certId}
+            issueDate={issueDate}
           />
         </div>
       </main>
