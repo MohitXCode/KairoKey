@@ -7,8 +7,8 @@ export const metadata: Metadata = { title: "Users | Admin | KairoKey" };
 export const dynamic = "force-dynamic";
 
 const PERSONA_BADGE: Record<string, string> = {
-  coder: "bg-blue-900/40 text-blue-300",
-  college: "bg-purple-900/40 text-purple-300",
+  coder:  "bg-blue-900/40 text-blue-300",
+  office: "bg-amber-900/40 text-amber-300",
   school: "bg-emerald-900/40 text-emerald-300",
 };
 

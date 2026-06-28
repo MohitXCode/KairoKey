@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Code2, BookOpen, GraduationCap } from "lucide-react";
+import { Code2, Briefcase, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -19,13 +19,13 @@ const PERSONAS = [
     features: ["Syntax highlighting ON", "JetBrains Mono typing surface", "Symbol-dense modes available"],
   },
   {
-    id: "college" as Persona,
-    icon: <BookOpen size={28} />,
-    label: "Student",
-    subtitle: "College persona",
+    id: "office" as Persona,
+    icon: <Briefcase size={28} />,
+    label: "Office Professional",
+    subtitle: "Office persona",
     description:
-      "Wider line-height, broader max-width, Instrument Serif forward. Optimized for academic prose and essay-speed improvement.",
-    features: ["Wider reading line-height", "Serif-forward typography", "Academic mode default"],
+      "Document-style layout in Instrument Sans. Business prose optimized — emails, reports, meeting notes. Professional tone throughout. No code, no clutter.",
+    features: ["Business email & report modes", "Instrument Sans typography", "Clean document-style layout"],
   },
   {
     id: "school" as Persona,

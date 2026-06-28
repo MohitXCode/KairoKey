@@ -12,10 +12,10 @@ export const metadata: Metadata = {
 /** Maps a saved persona to the best default typing mode */
 function personaToMode(persona: string | null | undefined): string {
   switch (persona) {
-    case "coder":   return "code";
-    case "college": return "topic";
-    case "school":  return "topic";
-    default:        return "code";
+    case "coder":  return "code";
+    case "office": return "office";
+    case "school": return "casual";
+    default:       return "code";
   }
 }
 

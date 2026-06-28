@@ -10,7 +10,7 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[];
 
-export type Persona = "coder" | "college" | "school";
+export type Persona = "coder" | "office" | "school";
 
 export type TypingMode =
   | "code"
@@ -22,7 +22,8 @@ export type TypingMode =
   | "interview"
   | "compose"
   | "quote"
-  | "lesson";
+  | "lesson"
+  | "office";
 
 export type KeystrokeCategory =
   | "letter"

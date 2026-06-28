@@ -2,7 +2,7 @@
 
 import React, { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Download, Trash2, AlertTriangle, Check, Code2, BookOpen, GraduationCap } from "lucide-react";
+import { Download, Trash2, AlertTriangle, Check, Code2, Briefcase, GraduationCap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -17,8 +17,8 @@ interface SettingsClientProps {
 }
 
 const PERSONAS = [
-  { id: "coder" as Persona, icon: Code2, label: "Developer" },
-  { id: "college" as Persona, icon: BookOpen, label: "Student" },
+  { id: "coder"  as Persona, icon: Code2,        label: "Developer" },
+  { id: "office" as Persona, icon: Briefcase,     label: "Office Professional" },
   { id: "school" as Persona, icon: GraduationCap, label: "Learner" },
 ];
 

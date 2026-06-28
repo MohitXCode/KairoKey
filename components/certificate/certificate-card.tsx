@@ -29,7 +29,7 @@ const MODE_NAMES: Record<string, string> = {
   code: "Code", academic: "Academic", casual: "Casual",
   syntax: "Syntax", custom: "Custom", topic: "Topic Research",
   interview: "Interview Sim", compose: "Compose",
-  quote: "Quotes", lesson: "Lesson",
+  quote: "Quotes", lesson: "Lesson", office: "Office",
 };
 
 export function CertificateCard({

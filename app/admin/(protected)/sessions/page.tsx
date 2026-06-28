@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 const MODES = [
   "code", "academic", "casual", "syntax", "custom",
-  "topic", "interview", "compose",
+  "topic", "interview", "compose", "quote", "lesson", "office",
 ];
 
 function fmt(dateStr: string) {
@@ -33,6 +33,9 @@ const MODE_COLOR: Record<string, string> = {
   interview: "bg-rose-900/30 text-rose-300",
   compose:   "bg-indigo-900/30 text-indigo-300",
   custom:    "bg-teal-900/30 text-teal-300",
+  quote:     "bg-orange-900/30 text-orange-300",
+  lesson:    "bg-sky-900/30 text-sky-300",
+  office:    "bg-amber-900/30 text-amber-300",
 };
 
 export default async function AdminSessionsPage({

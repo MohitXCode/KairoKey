@@ -6,7 +6,7 @@
 
 import type { TypingMode } from "@/lib/supabase/types";
 
-type FallbackMode = Extract<TypingMode, "code" | "academic" | "casual" | "syntax">;
+type FallbackMode = Extract<TypingMode, "code" | "academic" | "casual" | "syntax" | "office">;
 
 export const FALLBACK_CORPUS: Record<FallbackMode, string[]> = {
   code: [
@@ -100,6 +100,14 @@ export const FALLBACK_CORPUS: Record<FallbackMode, string[]> = {
     `interface KeystrokeEvent {\n  key: string;\n  code: string;\n  timestamp: number;\n  correct: boolean;\n  finger: 'lp'|'lr'|'lm'|'li'|'lt'|'rt'|'ri'|'rm'|'rr'|'rp';\n  category: 'letter'|'digit'|'punct'|'symbol'|'space';\n  latencyMs: number;\n  sessionId: string;\n}\n\ntype SessionDiagnostics = {\n  events: KeystrokeEvent[];\n  wpm: number;\n  accuracy: number;\n  fingerStats: Record<string, {avgMs:number;errorRate:number;worst:string}>;\n};`,
     `curl -X POST https://api.kairokey.io/v3/coach-summary \\\n  -H 'Authorization: Bearer $TOKEN' \\\n  -H 'Content-Type: application/json' \\\n  -d '{"wpm":94,"accuracy":98.2,"category_latency":{"letter":{"avgMs":82,"errorRate":0.018},"symbol":{"avgMs":312,"errorRate":0.14}},"finger_latency":{"left-pinky":{"avgMs":380,"errorRate":0.22,"mostMistyped":"["}}}'`,
   ],
+
+  office: [
+    "Hi Marcus, I wanted to follow up on our conversation from Tuesday regarding the Q3 planning timeline. Could you confirm whether the updated budget figures have been shared with the finance team? I need to align our project milestones with the revised allocation before end of week. Please let me know if a brief call would help clarify. Best regards, Priya.",
+    "- Action: Daniel to send revised scope doc by Thursday EOD\n- Decision: Phase 2 launch pushed to mid-October\n- Budget: $45k approved for contractor onboarding\n- Open: Waiting on legal sign-off for vendor contract — Mei to follow up\n- Next sync: Monday 10am, same link\n- Attendees: Daniel, Priya, Marcus, Lena, Teo",
+    "The product team delivered three key features in Q3, resulting in a 14% increase in daily active users compared to the previous quarter. Customer satisfaction scores improved from 3.8 to 4.2 out of 5.0, driven primarily by the redesigned onboarding flow and the addition of in-app guided tours. The team is on track to meet the annual target of 40,000 registered accounts.",
+    "Hey team — just a heads up that the client call tomorrow has moved to 3pm. Please review the updated deck Marcus sent before then. Also, re: the API issue Lena flagged earlier — engineering has a fix ready for review, should be merged tonight. Will confirm once it's live. Thanks everyone.",
+    "Dear Clara, Thank you for reaching out regarding the partnership proposal. After reviewing the terms with our legal and finance teams, we have a few points we would like to discuss before moving forward. Specifically, we would like to revisit the revenue share model outlined in section 4.2 and clarify the exclusivity clause in section 7. Would you be available for a call next Wednesday at 2pm to walk through these items together? We remain enthusiastic about the collaboration and look forward to finding a workable path. Kind regards, Thomas.",
+  ],
 };
 
 /**
@@ -108,7 +116,7 @@ export const FALLBACK_CORPUS: Record<FallbackMode, string[]> = {
  * falls back to 'casual'.
  */
 export function getFallbackText(mode: string): string {
-  const fallbackMode = (["code", "academic", "casual", "syntax"].includes(mode)
+  const fallbackMode = (["code", "academic", "casual", "syntax", "office"].includes(mode)
     ? mode
     : "casual") as FallbackMode;
 

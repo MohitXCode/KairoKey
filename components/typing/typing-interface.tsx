@@ -554,7 +554,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const typingMode = (
-    ["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose", "quote", "lesson"].includes(mode)
+    ["code", "academic", "casual", "syntax", "custom", "topic", "interview", "compose", "quote", "lesson", "office"].includes(mode)
       ? mode
       : "code"
   ) as TypingMode;
@@ -919,11 +919,11 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     }
   }, [customMinutes]);
 
-  // ── Mode label ───────────────────────────────────────────────
   const MODE_LABELS: Partial<Record<TypingMode, string>> = {
     code: "Code", academic: "Academic", casual: "Casual",
     syntax: "Syntax", custom: "Custom", topic: "Topic Research",
     interview: "Interview Sim", compose: "Compose", quote: "Quotes",
+    lesson: "Lesson", office: "Office",
   };
 
   const timerColor =
