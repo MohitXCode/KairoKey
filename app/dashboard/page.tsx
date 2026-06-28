@@ -18,7 +18,7 @@ export default async function DashboardPage() {
 
   const oneYearAgo = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString();
 
-  // Fetch profile, last 30 sessions, and a year of activity timestamps
+  // Fetch profile (now includes streak + PBs), last 30 sessions, and a year of activity timestamps
   const [profileResult, sessionsResult, activityResult] = await Promise.all([
     supabase
       .from("profiles")

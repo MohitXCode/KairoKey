@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, ArrowUpDown } from "lucide-react";
+import { ChevronDown, ChevronUp, ArrowUpDown, Flame, Trophy } from "lucide-react";
 import { SessionCalendar, type DateRange } from "./session-calendar";
 import { StreakHeatmap } from "./streak-heatmap";
 import {
@@ -238,7 +238,55 @@ export function DashboardClient({ profile, sessions, userId, activityDates }: Da
         />
       </div>
 
-      {/* ── Streak + Sessions — one unified card ─────────────────── */}
+      {/* ── Streak + Personal Bests banner ─────────────────────────── */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Streak card */}
+        <div className="border border-border rounded bg-card p-5 flex items-center gap-5">
+          <div className="flex-shrink-0 w-14 h-14 rounded-full bg-orange-500/10 flex items-center justify-center">
+            <Flame size={28} className={cn(
+              "transition-colors",
+              (profile as any)?.current_streak >= 7
+                ? "text-orange-400"
+                : (profile as any)?.current_streak >= 3
+                ? "text-amber-400"
+                : "text-muted-foreground"
+            )} />
+          </div>
+          <div className="flex flex-col">
+            <div className="font-mono font-bold text-4xl tabular-nums leading-none">
+              {(profile as any)?.current_streak ?? 0}
+              <span className="text-lg font-normal text-muted-foreground ml-1">days</span>
+            </div>
+            <div className="eyebrow mt-1">Current Streak</div>
+            {((profile as any)?.longest_streak ?? 0) > 0 && (
+              <div className="text-xs text-muted-foreground mt-0.5">
+                Best: {(profile as any)?.longest_streak} days
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Personal Bests card */}
+        <div className="border border-border rounded bg-card p-5">
+          <div className="flex items-center gap-2 mb-3">
+            <Trophy size={14} className="text-amber-500" />
+            <span className="eyebrow">Personal Bests</span>
+          </div>
+          {Object.keys((profile as any)?.personal_bests ?? {}).length === 0 ? (
+            <p className="text-xs text-muted-foreground">Complete a session to set your first PB!</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {Object.entries((profile as any)?.personal_bests ?? {}).map(([mode, wpm]) => (
+                <div key={mode} className="flex flex-col items-center border border-border rounded px-3 py-2 min-w-[72px] bg-background">
+                  <span className="font-mono font-bold text-xl tabular-nums leading-none text-foreground">{Math.round(wpm as number)}</span>
+                  <span className="text-[10px] text-muted-foreground mt-0.5 uppercase tracking-widest font-mono">{mode}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
       <div className="border border-border rounded bg-card overflow-hidden flex flex-col lg:flex-row">
         {/* LEFT: Streak heatmap — no outer border, sits inside the card */}
         <div className="lg:border-r border-border border-b lg:border-b-0 shrink-0">

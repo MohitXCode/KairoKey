@@ -18,6 +18,8 @@ import type { SessionResult } from "@/lib/typing/keystroke-engine";
 import type { TypingMode } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils";
 import { FontPicker, fontNameToCSSFamily, loadGoogleFont } from "@/components/typing/font-picker";
+import { useTypingSounds } from "@/hooks/use-typing-sounds";
+import { AchievementToast } from "@/components/ui/achievement-toast";
 
 interface TypingInterfaceProps {
   mode: string;
@@ -439,6 +441,13 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     mode === "topic" && !topic
   );
 
+  // ── Sound engine ─────────────────────────────────────────────
+  const { preset: soundPreset, cyclePreset: cycleSoundPreset, playSound, presetLabels } = useTypingSounds();
+
+  // ── Achievement toasts (PB + streak) ─────────────────────────
+  const [pbToast, setPbToast] = useState({ visible: false, wpm: 0, mode: "" });
+  const [streakToast, setStreakToast] = useState({ visible: false, streak: 0 });
+
   // ── Voice ────────────────────────────────────────────────────
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -606,6 +615,13 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
             finger_latency: res.fingerLatency,
             topic,
           }),
+        }).then(r => r.json()).then((data) => {
+          if (data.isNewPB) {
+            setPbToast({ visible: true, wpm: data.newPBWpm, mode: typingMode });
+          }
+          if (data.streak >= 2) {
+            setStreakToast({ visible: true, streak: data.streak });
+          }
         }).catch(() => {});
       },
     });
@@ -679,6 +695,13 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
         finger_latency: result.fingerLatency,
         topic,
       }),
+    }).then(r => r.json()).then((data) => {
+      if (data.isNewPB) {
+        setPbToast({ visible: true, wpm: data.newPBWpm, mode: typingMode });
+      }
+      if (data.streak >= 2) {
+        setStreakToast({ visible: true, streak: data.streak });
+      }
     }).catch(() => {});
   }, [useStreamingMode, timeLeft, status, result, typingMode, topic]);
 
@@ -709,11 +732,19 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
       if (e.key === "Tab") { e.preventDefault(); return; }
       if (e.key === "Escape") return;
       e.preventDefault();
-      handleKeyPress(e.key === "Enter" ? "\n" : e.key);
+
+      // ── Play sound ───────────────────────────────────────────
+      // Play after handleKeyPress so cursorError is updated first
+      const key = e.key === "Enter" ? "\n" : e.key;
+      handleKeyPress(key);
+      // We play sound for all printable chars + backspace
+      if (key.length === 1 || key === "Backspace") {
+        playSound(cursorError && key !== "Backspace");
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [status, loadState, handleKeyPress]);
+  }, [status, loadState, handleKeyPress, playSound, cursorError]);
 
   useEffect(() => { containerRef.current?.focus(); }, [loadState]);
 
@@ -1122,6 +1153,16 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
               {voiceEnabled ? "Narrating" : "Read aloud"}
             </button>
           )}
+          {/* ── Sound preset toggle ────────────────────────────────── */}
+          <button
+            onClick={cycleSoundPreset}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors font-mono"
+            aria-label={`Sound: ${presetLabels[soundPreset]} — click to cycle`}
+            title={`Sound: ${presetLabels[soundPreset]}`}
+          >
+            {soundPreset === "silent" ? <VolumeX size={12} /> : <Volume2 size={12} />}
+            {presetLabels[soundPreset]}
+          </button>
           <button
             onClick={handleReset}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-border text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
@@ -1430,6 +1471,22 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
           </ul>
         </div>
       )}
+
+      {/* ── Achievement toasts ────────────────────────────────── */}
+      <AchievementToast
+        type="pb"
+        message={`New Personal Best — ${pbToast.wpm} WPM!`}
+        subtext={`in ${pbToast.mode} mode`}
+        visible={pbToast.visible}
+        onDismiss={() => setPbToast((p) => ({ ...p, visible: false }))}
+      />
+      <AchievementToast
+        type="streak"
+        message={`${streakToast.streak}-day streak!`}
+        subtext="Keep coming back every day"
+        visible={streakToast.visible}
+        onDismiss={() => setStreakToast((p) => ({ ...p, visible: false }))}
+      />
     </div>
   );
 }

@@ -129,7 +129,82 @@ export async function POST(request: NextRequest) {
     // Non-fatal — prune failure never blocks the session save response
   }
 
-  return NextResponse.json({ id: session.id, success: true });
+  // ── Streak update + Personal Best check ─────────────────────
+  // Runs after the session is saved. Non-fatal: failures never block the response.
+  let streakResult = { current_streak: 0, longest_streak: 0, isNewPB: false, newPBWpm: 0 };
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { data: profile } = await (supabase as any)
+      .from("profiles")
+      .select("current_streak, longest_streak, last_practice_date, personal_bests")
+      .eq("user_id", user.id)
+      .single();
+
+    if (profile) {
+      // ── Streak calculation ────────────────────────────────
+      const todayUTC = new Date().toISOString().slice(0, 10); // "YYYY-MM-DD"
+      const lastDate = profile.last_practice_date as string | null;
+
+      let newStreak = profile.current_streak as number ?? 0;
+      let newLongest = profile.longest_streak as number ?? 0;
+      let updateStreak = false;
+
+      if (lastDate === todayUTC) {
+        // Already practiced today — no streak change needed
+        newStreak = profile.current_streak;
+      } else {
+        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        if (lastDate === yesterday) {
+          // Consecutive day — extend streak
+          newStreak = (profile.current_streak as number) + 1;
+        } else {
+          // Gap — reset to 1
+          newStreak = 1;
+        }
+        newLongest = Math.max(newLongest, newStreak);
+        updateStreak = true;
+      }
+
+      // ── Personal Best check ───────────────────────────────
+      const pbs = (profile.personal_bests as Record<string, number>) ?? {};
+      const currentPB = pbs[parsed.data.mode] ?? 0;
+      const isNewPB = parsed.data.wpm > currentPB;
+      const newPBWpm = isNewPB ? parsed.data.wpm : currentPB;
+
+      // Build update payload
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const updatePayload: Record<string, any> = {};
+      if (isNewPB) {
+        updatePayload.personal_bests = { ...pbs, [parsed.data.mode]: parsed.data.wpm };
+      }
+      if (updateStreak) {
+        updatePayload.current_streak = newStreak;
+        updatePayload.longest_streak = newLongest;
+        updatePayload.last_practice_date = todayUTC;
+      }
+
+      if (Object.keys(updatePayload).length > 0) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (supabase as any)
+          .from("profiles")
+          .update(updatePayload)
+          .eq("user_id", user.id);
+      }
+
+      streakResult = { current_streak: newStreak, longest_streak: newLongest, isNewPB, newPBWpm };
+    }
+  } catch {
+    // Non-fatal — streak/PB failure never blocks the session save response
+  }
+
+  return NextResponse.json({
+    id: session.id,
+    success: true,
+    streak: streakResult.current_streak,
+    longestStreak: streakResult.longest_streak,
+    isNewPB: streakResult.isNewPB,
+    newPBWpm: streakResult.newPBWpm,
+  });
 }
 
 export async function GET(request: NextRequest) {
