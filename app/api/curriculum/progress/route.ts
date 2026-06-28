@@ -36,5 +36,33 @@ export async function GET() {
     return NextResponse.json({ error: "Failed to load progress" }, { status: 500 });
   }
 
+  // ── Retroactive unlock backfill ───────────────────────────────────────
+  // Re-evaluate unlocked_chapters from chapter_attempts so that changes to
+  // CONSECUTIVE_PASSES_REQUIRED are applied without requiring a re-attempt.
+  type AttemptRecord = { difficulty: string; cleared: boolean };
+  const attempts = (progress.chapter_attempts ?? {}) as Record<string, AttemptRecord[]>;
+  let unlocked: number[] = progress.unlocked_chapters ?? [1];
+  let changed = false;
+
+  for (const [chKey, recs] of Object.entries(attempts)) {
+    const ch = parseInt(chKey, 10);
+    if (isNaN(ch) || ch >= 100) continue;
+    // If any medium or hard attempt is cleared, next chapter should be unlocked
+    const hasCleared = recs.some(r => (r.difficulty === "medium" || r.difficulty === "hard" || r.difficulty === "boss") && r.cleared);
+    if (hasCleared && !unlocked.includes(ch + 1)) {
+      unlocked = Array.from(new Set([...unlocked, ch + 1]));
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    const newCurrent = Math.max(progress.current_chapter ?? 1, Math.max(...unlocked));
+    await supabase
+      .from("curriculum_progress")
+      .update({ unlocked_chapters: unlocked, current_chapter: Math.min(newCurrent, 100) })
+      .eq("user_id", user.id);
+    progress = { ...progress, unlocked_chapters: unlocked, current_chapter: Math.min(newCurrent, 100) };
+  }
+
   return NextResponse.json({ progress });
 }

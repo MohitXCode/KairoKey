@@ -132,7 +132,7 @@ export default async function ChapterPage({ params }: Props) {
                     <p className="text-[9px] text-muted-foreground/60 mt-1">no progression gate</p>
                   )}
                   {diff === "medium" && (
-                    <p className="text-[9px] text-primary/70 mt-1">2 passes to unlock next</p>
+                    <p className="text-[9px] text-primary/70 mt-1">1 pass to unlock next</p>
                   )}
                   {diff === "hard" && wpmGate && (
                     <p className="text-[9px] text-orange-400/70 mt-1">{wpmGate} WPM required</p>

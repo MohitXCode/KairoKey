@@ -30,10 +30,10 @@ export const ACCURACY_GATES: Record<CurriculumDifficulty, number> = {
 };
 
 /**
- * Non-boss chapter clearance: 2 consecutive passes at Medium+ required.
+ * Non-boss chapter clearance: 1 pass at Medium+ required to unlock next.
  * Easy alone NEVER unlocks progression.
  */
-export const CONSECUTIVE_PASSES_REQUIRED = 2;
+export const CONSECUTIVE_PASSES_REQUIRED = 1;
 
 /** Boss chapter: fails this many times → trigger adaptive remediation drill. */
 export const BOSS_REMEDIATION_THRESHOLD = 3;
