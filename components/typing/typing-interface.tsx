@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import { RotateCcw, Loader2, Volume2, VolumeX, Info, Timer, Clock, Palette, ChevronDown, ChevronUp } from "lucide-react";
 import * as Select from "@radix-ui/react-select";
+import * as Tooltip from "@radix-ui/react-tooltip";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useTypingSession } from "@/hooks/use-typing-session";
@@ -365,6 +366,25 @@ async function fetchChunk(
   if (!res.ok) throw new Error("Corpus fetch failed");
   const data = await res.json() as { text: string; source?: string };
   return { text: data.text, offline: data.source === "fallback" };
+}
+
+// ── Tooltip helper ───────────────────────────────────────────
+function Tip({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <Tooltip.Root delayDuration={400}>
+      <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content
+          side="bottom"
+          sideOffset={6}
+          className="z-50 max-w-[220px] rounded-md border border-border bg-popover px-2.5 py-1.5 text-[11px] font-mono text-popover-foreground shadow-md animate-in fade-in-0 zoom-in-95"
+        >
+          {label}
+          <Tooltip.Arrow className="fill-border" />
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
 }
 
 // ── Passage text sanitizer (prose) ─────────────────────────
@@ -853,6 +873,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
 
       {/* ── Settings toolbar (shown when idle) ── */}
       {status === "idle" && loadState === "ready" && (
+        <Tooltip.Provider>
         <div className="flex flex-col gap-2">
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -860,32 +881,39 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
             {/* ⏱ TIME */}
             <div className="flex items-center gap-1 rounded-md border border-border px-2 py-1">
               <Clock size={11} className="text-muted-foreground/50 mr-1 shrink-0" />
-              <button
-                onClick={() => { setTimeLimit(null); setTimeLeft(null); setShowCustomInput(false); }}
-                className={cn(
-                  "px-2 py-0.5 rounded text-xs font-mono transition-all",
-                  timeLimit === null && !showCustomInput
-                    ? "bg-foreground text-background"
-                    : "text-muted-foreground hover:text-foreground"
-                )}
-              >∞</button>
+              <Tip label="No time limit — type until the passage ends">
+                <button
+                  onClick={() => { setTimeLimit(null); setTimeLeft(null); setShowCustomInput(false); }}
+                  className={cn(
+                    "px-2 py-0.5 rounded text-xs font-mono transition-all",
+                    timeLimit === null && !showCustomInput
+                      ? "bg-foreground text-background"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                >∞</button>
+              </Tip>
               {TIME_PRESETS.map((preset) => {
                 const isActive = preset.seconds !== null
                   ? timeLimit === preset.seconds && !showCustomInput
                   : showCustomInput;
+                const tipLabel =
+                  preset.seconds === null
+                    ? "Set a custom time limit (1-60 min)"
+                    : `${preset.label} timed session — timer starts on first keystroke`;
                 return (
-                  <button
-                    key={preset.label}
-                    onClick={() => handlePresetSelect(preset.seconds)}
-                    className={cn(
-                      "px-2 py-0.5 rounded text-xs font-mono transition-all whitespace-nowrap",
-                      isActive
-                        ? "bg-foreground text-background"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {preset.label}
-                  </button>
+                  <Tip key={preset.label} label={tipLabel}>
+                    <button
+                      onClick={() => handlePresetSelect(preset.seconds)}
+                      className={cn(
+                        "px-2 py-0.5 rounded text-xs font-mono transition-all whitespace-nowrap",
+                        isActive
+                          ? "bg-foreground text-background"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {preset.label}
+                    </button>
+                  </Tip>
                 );
               })}
               {showCustomInput && (
@@ -899,10 +927,12 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
                     placeholder="min"
                     autoFocus
                   />
-                  <button
-                    onClick={handleCustomConfirm}
-                    className="px-1.5 py-0.5 rounded border border-border text-xs font-mono hover:bg-accent transition-colors"
-                  >✓</button>
+                  <Tip label="Confirm custom time">
+                    <button
+                      onClick={handleCustomConfirm}
+                      className="px-1.5 py-0.5 rounded border border-border text-xs font-mono hover:bg-accent transition-colors"
+                    >✓</button>
+                  </Tip>
                 </div>
               )}
             </div>
@@ -911,24 +941,25 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
             <div className="flex items-center gap-1 rounded-md border border-border px-2 py-1">
               <span className="text-[10px] font-mono text-muted-foreground/40 uppercase tracking-widest mr-1 shrink-0">diff</span>
               {DIFFICULTY_PRESETS.map((preset) => (
-                <button
-                  key={preset.value}
-                  onClick={() => setDifficulty(preset.value)}
-                  title={preset.description}
-                  className={cn(
-                    "px-2 py-0.5 rounded text-xs font-mono transition-all",
-                    difficulty === preset.value
-                      ? "bg-foreground text-background"
-                      : "text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {preset.label}
-                </button>
+                <Tip key={preset.value} label={preset.description}>
+                  <button
+                    onClick={() => setDifficulty(preset.value)}
+                    className={cn(
+                      "px-2 py-0.5 rounded text-xs font-mono transition-all",
+                      difficulty === preset.value
+                        ? "bg-foreground text-background"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    {preset.label}
+                  </button>
+                </Tip>
               ))}
             </div>
 
             {/* 🌐 LANGUAGE dropdown — code mode only */}
             {typingMode === "code" && (
+              <Tip label="Programming language for code generation">
               <Select.Root value={codeLang} onValueChange={setCodeLang}>
                 <Select.Trigger
                   className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-mono text-foreground bg-background hover:border-foreground/40 transition-colors focus:outline-none focus:ring-1 focus:ring-ring data-[state=open]:border-foreground/60 min-w-[100px]"
@@ -961,10 +992,12 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
                   </Select.Content>
                 </Select.Portal>
               </Select.Root>
+              </Tip>
             )}
 
             {/* 📁 CATEGORY dropdown — code mode only */}
             {typingMode === "code" && (
+              <Tip label={CODE_SUB_CATEGORY_OPTIONS.find(c => c.value === codeSubCategory)?.description ?? "Select code category"}>
               <Select.Root value={codeSubCategory} onValueChange={setCodeSubCategory}>
                 <Select.Trigger
                   className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-xs font-mono text-foreground bg-background hover:border-foreground/40 transition-colors focus:outline-none focus:ring-1 focus:ring-ring data-[state=open]:border-foreground/60 min-w-[120px]"
@@ -1000,6 +1033,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
                   </Select.Content>
                 </Select.Portal>
               </Select.Root>
+              </Tip>
             )}
 
           </div>
@@ -1013,6 +1047,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
           )}
 
         </div>
+        </Tooltip.Provider>
       )}
 
       {/* ── Header row ───────────────────────────────────────── */}
