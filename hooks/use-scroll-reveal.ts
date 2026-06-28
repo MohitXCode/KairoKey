@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 
 /**
  * IntersectionObserver-based scroll reveal.
- * Staggered 100ms delay per observed element.
+ * Staggered delay capped at 120ms so nothing waits longer than ~2 items.
  * Respects prefers-reduced-motion (CSS handles the no-op).
  */
 export function useScrollReveal(selector = ".reveal") {
@@ -29,13 +29,14 @@ export function useScrollReveal(selector = ".reveal") {
         });
       },
       {
-        threshold: 0.1,
-        rootMargin: "0px 0px -40px 0px",
+        threshold: 0.05,          // fire as soon as 5% is visible (was 10%)
+        rootMargin: "0px 0px -20px 0px", // trigger sooner (was -40px)
       }
     );
 
     elements.forEach((el, i) => {
-      el.dataset.revealDelay = String(i * 100);
+      // Cap stagger at 120ms so element 10 doesn't wait 1s
+      el.dataset.revealDelay = String(Math.min(i * 60, 120));
       observerRef.current?.observe(el);
     });
 

@@ -535,8 +535,8 @@ body {
    ───────────────────────────────────────────── */
 .reveal {
   opacity: 0;
-  transform: translateY(1.5rem);
-  transition: opacity 0.5s ease, transform 0.5s var(--ease-out-smooth);
+  transform: translateY(0.6rem);
+  transition: opacity 0.3s ease, transform 0.3s var(--ease-out-smooth);
 }
 
 .reveal.revealed {
