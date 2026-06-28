@@ -55,7 +55,7 @@ export function useTypingSession({
         accuracy: Math.round(engine.currentAccuracy),
         position: engine.currentPosition,
       }));
-    }, 500);
+    }, 1000); // 1-second interval matches the per-second WPM bucket granularity
   }, []);
 
   const stopStatsInterval = useCallback(() => {

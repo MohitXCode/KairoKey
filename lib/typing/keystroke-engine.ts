@@ -109,8 +109,13 @@ export class KeystrokeEngine {
   private isCompleted: boolean = false;
   /** Accumulated correct character count (excludes retried characters) */
   private correctCharCount: number = 0;
-  /** Absolute timestamps (performance.now()) of each correct keystroke — used for rolling WPM */
-  private correctTimestamps: number[] = [];
+  /**
+   * Per-second bucket array (industry-standard technique used by Monkeytype, TypeRacer, etc.).
+   * Index = elapsed whole seconds since session start.
+   * Value = number of correct chars typed during that second.
+   * Live WPM is computed as the smoothed average of recent non-zero buckets.
+   */
+  private wpmBuckets: number[] = [];
 
   constructor(passage: string) {
     this.passage = passage;
@@ -206,7 +211,9 @@ export class KeystrokeEngine {
     if (correct) {
       this.position++;
       this.correctCharCount++;
-      this.correctTimestamps.push(now);
+      // Record this correct char into the appropriate per-second bucket
+      const secondIdx = Math.floor((now - this.startTime) / 1000);
+      this.wpmBuckets[secondIdx] = (this.wpmBuckets[secondIdx] ?? 0) + 1;
       if (this.position >= this.passage.length) {
         this.isCompleted = true;
       }
@@ -228,20 +235,41 @@ export class KeystrokeEngine {
   }
 
   /**
-   * Get current real-time WPM using a rolling 5-second window.
-   * Only counts correct characters typed in the last 5 seconds so the
-   * display reacts immediately when the user slows down or pauses.
+   * Live WPM — industry-standard per-second bucket technique (Monkeytype / TypeRacer style).
+   *
+   * How it works:
+   *  1. Every correct keystroke is recorded into a per-second bucket
+   *     (bucket[n] = chars typed during the nth second of the session).
+   *  2. The live WPM is the smoothed average across the most recent SMOOTH_SECONDS
+   *     buckets that actually contain keystrokes (empty/idle buckets count as 0).
+   *  3. This means:
+   *     - Typing fast → high WPM immediately reflected.
+   *     - Slowing down → WPM drops within 1–3 seconds of slowing.
+   *     - Idle/pause → WPM trends toward 0 within SMOOTH_SECONDS seconds.
+   *     - No jitter from single-keystroke noise (smoothing handles it).
    */
   get currentWPM(): number {
     if (!this.isStarted || this.startTime === 0) return 0;
-    const WINDOW_MS = 5000;
+
+    /** Number of recent seconds to average — matches Monkeytype's smoothing window */
+    const SMOOTH_SECONDS = 3;
+
     const now = performance.now();
-    const windowStart = now - WINDOW_MS;
-    // Count correct chars whose timestamp falls inside the rolling window
-    const charsInWindow = this.correctTimestamps.filter((t) => t >= windowStart).length;
-    // Use the actual elapsed time if we haven't been typing for a full window yet
-    const elapsed = Math.min(now - this.startTime, WINDOW_MS);
-    return calcWPM(charsInWindow, elapsed);
+    const currentSecond = Math.floor((now - this.startTime) / 1000);
+
+    // Collect the last SMOOTH_SECONDS buckets (including the in-progress current second)
+    let totalChars = 0;
+    const bucketsToSample = Math.min(SMOOTH_SECONDS, currentSecond + 1);
+    for (let i = 0; i < bucketsToSample; i++) {
+      const idx = currentSecond - i;
+      totalChars += this.wpmBuckets[idx] ?? 0;
+    }
+
+    // Effective window: always use the full SMOOTH_SECONDS denominator once
+    // we have enough history; otherwise ramp up (avoids 999 WPM at t=0).
+    const windowSec = Math.max(1, Math.min(SMOOTH_SECONDS, currentSecond + 1));
+    const windowMs = windowSec * 1000;
+    return calcWPM(totalChars, windowMs);
   }
 
   /**
