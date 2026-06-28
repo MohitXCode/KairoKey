@@ -40,7 +40,7 @@ const MODES = [
     icon: <Keyboard size={20} />,
     label: "AI Practice",
     description:
-      "AI-generated passages tailored to your weak spots. Coder, Academic, Casual, Syntax — your session, your rules.",
+      "AI-generated passages tailored to your weak spots. Developer, Office, Casual, Syntax — your session, your rules.",
     href: "/test",
     badge: "Core",
     badgeVariant: "default" as const,

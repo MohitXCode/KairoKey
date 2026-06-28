@@ -22,8 +22,8 @@ const FEATURES = [
   },
   {
     tag: "03 — Modes",
-    title: "Seven Typing Modes",
-    body: "Code · Academic · Casual · Syntax · Topic Research · Interview Sim · Compose. Each mode shapes difficulty, vocabulary, and symbol density to the context that matters to you.",
+    title: "Ten Typing Modes",
+    body: "Code · Office · Casual · Syntax · Custom · Topic Research · Interview Sim · Compose · Quotes · Lessons. Each mode shapes difficulty, vocabulary, and symbol density to the context that matters to you.",
   },
   {
     tag: "04 — Sessions",
