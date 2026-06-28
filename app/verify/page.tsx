@@ -27,13 +27,18 @@ async function VerifyResult({ rawId }: { rawId: string }) {
 
   const supabase = await createClient();
 
-  // Find user by userId prefix (first 8 hex chars of UUID without dashes
-  // = first segment of UUID, e.g. "3f2a8b1c")
+  // Find user by UUID prefix using a range query.
+  // UUID format: {prefix8}-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+  // All UUIDs with the same first 8 hex chars fall between these two bounds.
   const prefix = parsed.userPrefix.toLowerCase();
+  const lowerBound = `${prefix}-0000-0000-0000-000000000000`;
+  const upperBound = `${prefix}-ffff-ffff-ffff-ffffffffffff`;
+
   const { data: profiles } = await supabase
     .from("profiles")
     .select("user_id, display_name, longest_streak, persona")
-    .ilike("user_id::text", `${prefix}-%`);
+    .gte("user_id", lowerBound)
+    .lte("user_id", upperBound);
 
   if (!profiles || profiles.length === 0) {
     return (
