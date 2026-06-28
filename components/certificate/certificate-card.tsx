@@ -139,7 +139,7 @@ function drawFrame(ctx: CanvasRenderingContext2D, W: number, H: number) {
 
 // Exact Lucide Keyboard icon in a dark box (same as navbar)
 function drawNavLogo(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
-  const boxSize = 44, br = 6;
+  const boxSize = 40, br = 6;
 
   // Dark box (bg-primary in light mode = T.fg = dark charcoal)
   rrect(ctx, cx - boxSize / 2, cy - boxSize / 2, boxSize, boxSize, br);
@@ -292,20 +292,20 @@ export function CertificateCard({
       drawFrame(ctx, W, H);
 
       // ── Logo — centered group (icon box + "KairoKey") ────────────
-      ctx.font = "bold 20px 'Instrument Serif', Georgia, serif";
+      ctx.font = "bold 18px 'Instrument Serif', Georgia, serif";
       const txtW   = ctx.measureText("KairoKey").width;
-      const boxSz  = 44;
-      const logoGap = 14;
+      const boxSz  = 40;
+      const logoGap = 12;
       const grpW   = boxSz + logoGap + txtW;
       const logoX  = W / 2 - grpW / 2;
       const logoY  = 68;
 
       drawNavLogo(ctx, logoX + boxSz / 2, logoY);
 
-      ctx.font = "bold 20px 'Instrument Serif', Georgia, serif";
+      ctx.font = "bold 18px 'Instrument Serif', Georgia, serif";
       ctx.fillStyle = T.fg;
       ctx.textAlign = "left";
-      ctx.fillText("KairoKey", logoX + boxSz + logoGap, logoY + 7);
+      ctx.fillText("KairoKey", logoX + boxSz + logoGap, logoY + 6);
       ctx.textAlign = "center";
 
       // ── Thin separator ──────────────────────────────────────────
@@ -561,12 +561,12 @@ export function CertificateCard({
 
         <div className="flex flex-col items-center justify-center h-full gap-2 px-10 text-center py-4">
           {/* Logo — dark box + keyboard icon + KairoKey */}
-          <div className="flex items-center gap-3.5 mb-1">
+          <div className="flex items-center gap-3 mb-1">
             <div
-              className="w-8 h-8 rounded-md flex items-center justify-center flex-shrink-0"
+              className="w-7 h-7 rounded-md flex items-center justify-center flex-shrink-0"
               style={{ background: T.fg }}
             >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
                 stroke={T.bg} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="2" y="4" width="20" height="16" rx="2"/>
                 <circle cx="8"  cy="8"  r="0.6" fill={T.bg} stroke="none"/>
@@ -578,10 +578,11 @@ export function CertificateCard({
                 <line x1="8" y1="16" x2="16" y2="16"/>
               </svg>
             </div>
-            <span className="font-display text-xl tracking-tight font-bold" style={{ color: T.fg }}>
+            <span className="font-display text-lg tracking-tight font-bold" style={{ color: T.fg }}>
               KairoKey
             </span>
           </div>
+
 
           {/* Thin rule */}
           <div className="w-full h-px" style={{ background: "#d8d4ce" }} />
