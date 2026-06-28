@@ -19,6 +19,8 @@ function wordPool(wave: number): string[] {
   return [...W_HARD, ...W_EXPERT];
 }
 
+const bombCount = (w: number) => Math.min(2 + Math.floor((w - 1) * 0.8), 6);
+
 // Average word length by wave tier
 function avgWordLen(wave: number): number {
   if (wave <= 2) return 3;
