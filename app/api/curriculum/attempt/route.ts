@@ -58,11 +58,27 @@ export async function POST(request: NextRequest) {
   }
 
   // ── 1. Tamper defense: verify chapter is accessible ─────────────────────
-  const { data: progress, error: progressError } = await supabase
+  let { data: progress, error: progressError } = await supabase
     .from("curriculum_progress")
     .select("*")
     .eq("user_id", user.id)
     .single();
+
+  // Auto-create progress row for first-time users (PGRST116 = no rows found)
+  if (progressError?.code === "PGRST116" || !progress) {
+    const { data: created, error: createError } = await supabase
+      .from("curriculum_progress")
+      .insert({ user_id: user.id })
+      .select("*")
+      .single();
+
+    if (createError || !created) {
+      console.error("[curriculum/attempt] Failed to create progress row:", createError?.message);
+      return NextResponse.json({ error: "Failed to initialize progress" }, { status: 500 });
+    }
+    progress = created;
+    progressError = null;
+  }
 
   if (progressError || !progress) {
     return NextResponse.json({ error: "Progress not found" }, { status: 404 });

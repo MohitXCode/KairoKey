@@ -99,6 +99,14 @@ export function ChapterPractice({ chapterDef, isBoss, wpmGate, myAttempts }: Pro
           duration_ms,
         }),
       });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({})) as { error?: string };
+        setErrorMsg(errData.error ?? `Server error ${res.status}`);
+        setState("error");
+        return;
+      }
+
       const data = await res.json() as {
         cleared: boolean;
         unlocked_next: boolean;
