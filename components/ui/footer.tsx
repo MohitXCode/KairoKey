@@ -31,6 +31,8 @@ const PRODUCT_LINKS = [
   { href: "/race",               label: "Race" },
   { href: "/games",              label: "Games" },
   { href: "/learn",              label: "Learn" },
+  { href: "/path",               label: "The Path" },
+  { href: "/exam",               label: "Final Exam" },
   { href: "/test?mode=interview", label: "Interview Sim" },
   { href: "/test?mode=quote",    label: "Quote Mode" },
   { href: "/leaderboard",        label: "Leaderboard" },
