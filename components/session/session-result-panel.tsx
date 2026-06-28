@@ -841,13 +841,72 @@ export function SessionResultPanel({ result, mode, onRetry }: SessionResultPanel
         </div>
       )}
 
-      {/* ── Retry ────────────────────────────────────────────── */}
-      <div className="flex justify-center pt-2">
+      {/* ── Actions ───────────────────────────────────────────── */}
+      <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
         <Button variant="outline" size="sm" onClick={onRetry} className="gap-2">
           <RotateCcw size={13} />
           Try Again
         </Button>
+        <DrillButton keystrokeLog={result.keystrokeLog} />
       </div>
     </div>
+  );
+}
+
+// ── Drill weak keys button ────────────────────────────────────
+function DrillButton({ keystrokeLog }: { keystrokeLog: SessionResult["keystrokeLog"] }) {
+  const [loading, setLoading] = useState(false);
+
+  // Compute top-5 weakest chars from keystroke log
+  const weakKeys = React.useMemo(() => {
+    const map: Record<string, { hits: number; misses: number }> = {};
+    for (const k of keystrokeLog) {
+      const c = k.char.toLowerCase();
+      if (c.length !== 1 || c === " " || c === "\n") continue;
+      if (!map[c]) map[c] = { hits: 0, misses: 0 };
+      if (k.correct) map[c].hits++; else map[c].misses++;
+    }
+    return Object.entries(map)
+      .filter(([, v]) => v.misses > 0)
+      .sort(([, a], [, b]) => {
+        const rateA = a.misses / (a.hits + a.misses);
+        const rateB = b.misses / (b.hits + b.misses);
+        return rateB - rateA;
+      })
+      .slice(0, 5)
+      .map(([c]) => c);
+  }, [keystrokeLog]);
+
+  if (weakKeys.length === 0) return null;
+
+  const handleDrill = async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/mistake-drill", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ weakKeys }),
+      });
+      const data = await res.json() as { text: string };
+      if (data.text) {
+        localStorage.setItem("kk-custom-text", data.text);
+        window.location.href = "/test?mode=custom";
+      }
+    } catch { /* silent */ } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={handleDrill}
+      disabled={loading}
+      className="gap-2 border-amber-500/40 text-amber-500 hover:bg-amber-500/10 hover:text-amber-400"
+    >
+      {loading ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />}
+      Drill weak keys ({weakKeys.join(", ")})
+    </Button>
   );
 }

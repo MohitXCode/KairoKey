@@ -457,6 +457,23 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   // ── Quote attribution ──────────────────────────────────────────
   const [quoteAttribution, setQuoteAttribution] = useState<{ author: string; source?: string | null } | null>(null);
 
+  // ── Custom text mode ──────────────────────────────────────────
+  const [userCustomText, setUserCustomText] = useState("");
+  const [customTextReady, setCustomTextReady] = useState(false);
+
+  // On mount: if mode=custom and localStorage has a drill text, pre-fill it
+  useEffect(() => {
+    if (typingMode !== "custom") return;
+    try {
+      const saved = localStorage.getItem("kk-custom-text");
+      if (saved) {
+        setUserCustomText(saved);
+        localStorage.removeItem("kk-custom-text");
+      }
+    } catch { /* ignore */ }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // ── Voice ────────────────────────────────────────────────────
   const [voiceEnabled, setVoiceEnabled] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -571,6 +588,23 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     // For topic mode, require an activeTopic before fetching
     if (typingMode === "topic" && !activeTopic) return;
 
+    // ── Custom text mode: bypass AI fetch ────────────────────────
+    if (typingMode === "custom" && customTextReady && userCustomText.trim()) {
+      setLoadState("loading");
+      setPassage("");
+      setIsOffline(false);
+      setSources([]);
+      setIsStreaming(false);
+      chunkCountRef.current = 1;
+      lastPrefetchLengthRef.current = 0;
+      const clean = cleanPassageText(userCustomText.trim());
+      setPassage(clean);
+      setLoadState("ready");
+      return;
+    }
+    // Custom mode but no text submitted yet — wait for user to paste
+    if (typingMode === "custom" && !customTextReady) return;
+
     setLoadState("loading");
     setPassage("");
     chunkCountRef.current = 0;
@@ -595,7 +629,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     } catch {
       setLoadState("error");
     }
-  }, [typingMode, activeTopic, codeLang, timeLimit, difficulty, codeSubCategory]);
+  }, [typingMode, activeTopic, codeLang, timeLimit, difficulty, codeSubCategory, customTextReady, userCustomText]);
 
   useEffect(() => {
     loadInitial();
@@ -861,8 +895,10 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     setSources([]);
     setIsOffline(false);
     sessionSavedRef.current = false;
+    // For custom mode, let user paste fresh text on reset
+    if (typingMode === "custom") setCustomTextReady(false);
     loadInitial();
-  }, [loadInitial]);
+  }, [loadInitial, typingMode]);
 
   // ── Time preset selection ─────────────────────────────────────
   const handlePresetSelect = useCallback((seconds: number | null) => {
@@ -912,6 +948,39 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
 
   return (
     <div className="container-main py-8 md:py-12 flex flex-col gap-6">
+
+      {/* ── Custom text paste panel ──────────────────────────── */}
+      {typingMode === "custom" && !customTextReady && (
+        <div className="flex flex-col gap-3 border border-border rounded bg-card p-5">
+          <div className="flex items-center gap-2">
+            <span className="eyebrow">Custom Text</span>
+            <span className="text-xs text-muted-foreground font-mono">Paste any text to practice</span>
+          </div>
+          <textarea
+            className="w-full h-36 px-3 py-2.5 rounded border border-border bg-background text-sm font-mono text-foreground resize-none focus:outline-none focus:ring-1 focus:ring-ring placeholder:text-muted-foreground/50"
+            placeholder="Paste your text here — a code snippet, job description, article, or anything you want to type..."
+            value={userCustomText}
+            onChange={(e) => setUserCustomText(e.target.value)}
+            autoFocus
+          />
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-muted-foreground font-mono">
+              {userCustomText.trim().split(/\s+/).filter(Boolean).length} words
+            </span>
+            <button
+              onClick={() => {
+                if (userCustomText.trim().length > 10) {
+                  setCustomTextReady(true);
+                }
+              }}
+              disabled={userCustomText.trim().length <= 10}
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded border border-foreground bg-foreground text-background text-sm font-medium transition-opacity disabled:opacity-40"
+            >
+              Start typing →
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── Settings toolbar (shown when idle) ── */}
       {status === "idle" && loadState === "ready" && (
