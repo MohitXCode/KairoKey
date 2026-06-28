@@ -62,7 +62,6 @@ const GAMES = [
     iconColor: "text-violet-400",
     badge: "Survival",
     badgeBg: "bg-violet-500/10 text-violet-400",
-    isNew: true,
   },
 ];
 
@@ -94,7 +93,6 @@ export default function GamesPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
             {GAMES.map((game) => {
               const Icon = game.icon;
-              const isNew = (game as { isNew?: boolean }).isNew;
               return (
                 <Link
                   key={game.slug}
@@ -106,13 +104,6 @@ export default function GamesPage() {
                   <div
                     className={`absolute inset-0 rounded-xl bg-gradient-to-br ${game.color} opacity-40 pointer-events-none`}
                   />
-
-                  {/* NEW badge */}
-                  {isNew && (
-                    <span className="absolute top-3 right-3 text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-violet-500/20 text-violet-400 border border-violet-500/30 z-10">
-                      NEW
-                    </span>
-                  )}
 
                   {/* Content */}
                   <div className="relative z-10 flex flex-col flex-1">
