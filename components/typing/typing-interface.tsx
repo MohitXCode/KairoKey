@@ -58,6 +58,28 @@ const DIFFICULTY_PRESETS = [
 // Font options for the board live in font-picker.tsx
 const DEFAULT_FONT_CSS = fontNameToCSSFamily("JetBrains Mono");
 
+// Code language options shown in the idle toolbar (code mode only)
+const CODE_LANGUAGES = [
+  { value: "javascript", label: "JS/TS" },
+  { value: "python",     label: "Python" },
+  { value: "go",         label: "Go" },
+  { value: "java",       label: "Java" },
+  { value: "rust",       label: "Rust" },
+  { value: "bash",       label: "Bash" },
+  { value: "sql",        label: "SQL" },
+  { value: "cpp",        label: "C++" },
+] as const;
+
+// Code sub-category options shown in the idle toolbar (code mode only)
+const CODE_SUB_CATEGORY_OPTIONS = [
+  { value: "random",           label: "Random",      description: "Mix of all types" },
+  { value: "function_snippet", label: "Functions",   description: "Helpers, classes, utilities (10-25 lines)" },
+  { value: "terminal_commands",label: "Terminal",    description: "git, npm, shell one-liners" },
+  { value: "config_data",      label: "Config",      description: "JSON/YAML/env config blocks" },
+  { value: "inline_comments",  label: "Comments",    description: "JSDoc / docstring-heavy code" },
+  { value: "dsa_solution",     label: "DSA",         description: "LeetCode-style solution functions" },
+] as const;
+
 // Streaming mode kicks in for sessions > 60 seconds
 const STREAMING_THRESHOLD_SECONDS = 60;
 
@@ -330,6 +352,7 @@ async function fetchChunk(
     language: language ?? "javascript",
     chunkWords: CHUNK_WORDS,   // ← always 80 words, regardless of timeLimit
     difficulty,
+    ...(subCategory ? { subCategory } : {}),
   };
 
   const res = await fetch("/api/generate-corpus", {
@@ -436,12 +459,18 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     }
     const savedDifficulty = localStorage.getItem("kk-difficulty");
     if (savedDifficulty) setDifficulty(savedDifficulty as Difficulty);
+    const savedLang = localStorage.getItem("kk-code-lang");
+    if (savedLang) setCodeLang(savedLang);
+    const savedSubCat = localStorage.getItem("kk-code-subcategory");
+    if (savedSubCat) setCodeSubCategory(savedSubCat);
   }, []);
 
   useEffect(() => {
     localStorage.setItem("kk-board-prefs", JSON.stringify({ boardBg, boardText, fontSize, boardHeight, fontFamily }));
     localStorage.setItem("kk-difficulty", difficulty);
-  }, [boardBg, boardText, fontSize, boardHeight, fontFamily, difficulty]);
+    localStorage.setItem("kk-code-lang", codeLang);
+    localStorage.setItem("kk-code-subcategory", codeSubCategory);
+  }, [boardBg, boardText, fontSize, boardHeight, fontFamily, difficulty, codeLang, codeSubCategory]);
 
   // ── Time state ───────────────────────────────────────────────
   const [timeLimit, setTimeLimit] = useState<number | null>(null);
@@ -463,7 +492,8 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     if (isFetchingChunk) return;
     setIsFetchingChunk(true);
     try {
-      const { text, offline } = await fetchChunk(typingMode, activeTopic || undefined, language, timeLimit, isFirst, difficulty);
+      const subCat = typingMode === "code" && codeSubCategory !== "random" ? codeSubCategory : undefined;
+      const { text, offline } = await fetchChunk(typingMode, activeTopic || undefined, codeLang, timeLimit, isFirst, difficulty, subCat);
       const clean = cleanPassageText(text);
       // Join chunks with a single space — continuous flow, no Enter key needed between chunks
       setPassage((prev) => (prev ? prev.trimEnd() + " " + clean : clean));
@@ -475,7 +505,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     } finally {
       setIsFetchingChunk(false);
     }
-  }, [isFetchingChunk, typingMode, activeTopic, language, timeLimit, difficulty]);
+  }, [isFetchingChunk, typingMode, activeTopic, codeLang, timeLimit, difficulty, codeSubCategory]);
 
   // ── Initial load ─────────────────────────────────────────────
   const loadInitial = useCallback(async () => {
@@ -899,6 +929,60 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
               {DIFFICULTY_PRESETS.find(d => d.value === difficulty)?.description}
             </p>
           </div>
+
+          {/* LANGUAGE row (code mode only) */}
+          {typingMode === "code" && (
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-2">
+                <span className="eyebrow">Language</span>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                {CODE_LANGUAGES.map((lang) => (
+                  <button
+                    key={lang.value}
+                    onClick={() => setCodeLang(lang.value)}
+                    className={cn(
+                      "px-3 py-1.5 rounded border text-xs font-mono transition-colors",
+                      codeLang === lang.value
+                        ? "bg-foreground text-background border-foreground"
+                        : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"
+                    )}
+                  >
+                    {lang.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* CATEGORY row (code mode only) */}
+          {typingMode === "code" && (
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center gap-2">
+                <span className="eyebrow">Category</span>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                {CODE_SUB_CATEGORY_OPTIONS.map((cat) => (
+                  <button
+                    key={cat.value}
+                    onClick={() => setCodeSubCategory(cat.value)}
+                    title={cat.description}
+                    className={cn(
+                      "px-3 py-1.5 rounded border text-xs font-mono transition-colors",
+                      codeSubCategory === cat.value
+                        ? "bg-foreground text-background border-foreground"
+                        : "border-border text-muted-foreground hover:text-foreground hover:border-foreground/40"
+                    )}
+                  >
+                    {cat.label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-xs text-muted-foreground font-mono">
+                {CODE_SUB_CATEGORY_OPTIONS.find(c => c.value === codeSubCategory)?.description}
+              </p>
+            </div>
+          )}
 
         </div>
       )}

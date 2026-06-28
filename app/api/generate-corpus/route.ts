@@ -11,11 +11,21 @@ import { sanitizeForPrompt } from "@/lib/utils";
 // In-memory LRU cache (max 200 entries)
 const corpusCache = new LRUCache<string, string>(200);
 
+const CODE_SUB_CATEGORIES = [
+  "function_snippet",
+  "terminal_commands",
+  "config_data",
+  "inline_comments",
+  "dsa_solution",
+] as const;
+type CodeSubCategory = typeof CODE_SUB_CATEGORIES[number];
+
 // ── Input schema ─────────────────────────────────────────────
 
 const requestSchema = z.object({
   mode: z.enum(["code", "academic", "casual", "syntax", "custom"]),
   language: z.string().max(50).optional().default("javascript"),
+  subCategory: z.enum(CODE_SUB_CATEGORIES).optional(),
   customText: z.string().max(2000).optional(),
   difficulty: z.enum(["beginner", "intermediate", "advanced"]).optional().default("intermediate"),
   durationSeconds: z.number().min(0).max(1800).optional(),
@@ -27,7 +37,8 @@ const requestSchema = z.object({
 // Plain text only — no markdown, no formatting instructions
 
 const SYSTEM_PROMPTS: Record<string, string> = {
-  code: "You are a code corpus generator for a typing practice application. Generate a code snippet in the requested programming language. Output ONLY the raw code. No markdown fences, no explanation. The snippet should exercise common patterns: function definitions, loops, conditionals, data structures. Make it feel like real production code, not tutorial boilerplate.",
+  // code: injected dynamically per sub-category below
+  code: "You are a code corpus generator for a typing practice application. Output ONLY raw code — no markdown fences, no explanation.",
 
   academic: "You are an academic writing corpus generator for a typing practice application. Generate sophisticated academic prose on an interesting topic from science, philosophy, economics, psychology, or history. Output ONLY the paragraph text. No title, no markdown, no quotation marks. Use complex vocabulary, subordinate clauses, and disciplinary terminology.",
 
@@ -105,7 +116,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const { mode, language, customText, difficulty, durationSeconds, chunkWords } = parsed.data;
+  const { mode, language, subCategory, customText, difficulty, durationSeconds, chunkWords } = parsed.data;
 
   // Word target: chunkWords (streaming) wins over durationSeconds (single passage)
   const wt = resolveWordTarget(chunkWords, durationSeconds);
@@ -169,8 +180,53 @@ export async function POST(request: NextRequest) {
   let userMessage = `Generate a ${mode} typing practice passage.`;
 
   if (mode === "code") {
-    const codePrompt = CODE_DIFFICULTY[difficulty ?? "intermediate"];
-    userMessage = codePrompt;
+    // Pick sub-category: use explicit request or random weighted selection
+    const cat: CodeSubCategory =
+      (parsed.data.subCategory as CodeSubCategory | undefined) ??
+      (CODE_SUB_CATEGORIES[Math.floor(Math.random() * CODE_SUB_CATEGORIES.length)]);
+
+    const lang = LANGUAGE_EXAMPLES[language ?? "javascript"] ?? language ?? "JavaScript";
+
+    const SUB_CATEGORY_PROMPTS: Record<CodeSubCategory, string> = {
+      function_snippet:
+        `Generate a single self-contained ${lang} function or small class (10-25 lines) for typing practice. ` +
+        `It must be an idiomatic, general-purpose utility — e.g. a validation helper, data transformer, ` +
+        `API handler function, or a small class with 2-3 methods. ` +
+        `NOT a DSA/LeetCode-style algorithm. Real production-quality code. ` +
+        `Output ONLY the raw ${lang} code. No markdown fences, no comments explaining the logic, no problem description.`,
+
+      terminal_commands:
+        `Generate 5-10 realistic CLI command invocations for typing practice. ` +
+        `Include a natural mix of: git workflows, npm/package manager commands, piped shell one-liners with flags, ` +
+        `file operations, or server/deployment commands. ` +
+        `Each command on its own line. No explanation, no markdown, no numbering — just the raw commands.`,
+
+      config_data:
+        `Generate a realistic ${lang === "Python" ? "TOML/INI" : lang === "Go" ? "YAML" : "JSON"} ` +
+        `configuration block for typing practice. ` +
+        `Use a real-world structure: nested objects, arrays of values, plausible key names and values ` +
+        `(e.g. server config, CI/CD pipeline, app settings, database config). ` +
+        `NO placeholder "foo"/"bar" filler — use production-realistic names and values. ` +
+        `Output ONLY the raw config block. No explanation, no markdown fences.`,
+
+      inline_comments:
+        `Generate a short ${lang} code block (15-25 lines) with rich inline documentation for typing practice. ` +
+        `Include JSDoc/docstring-style block comments, descriptive inline comments on key lines, ` +
+        `and commit-message-style section headers. ` +
+        `Comments must be descriptive metadata — NOT step-by-step reasoning or narration of obvious logic. ` +
+        `Output ONLY the raw code with comments. No markdown fences.`,
+
+      dsa_solution:
+        `Generate a clean, idiomatic ${lang} solution function to a well-known DSA/LeetCode-style problem. ` +
+        `Use one of these patterns (vary each request): two pointers, sliding window, DFS/BFS, DP, ` +
+        `binary search, heap/priority queue, linked list manipulation, graph traversal, backtracking, union-find. ` +
+        `Output ONLY the solution function body. ` +
+        `NO problem statement, NO constraints description, NO step-by-step explanatory comments narrating the logic. ` +
+        `At most one short complexity comment is allowed (e.g. "// O(n log n)"). ` +
+        `Do NOT default to the same classic problems every request — vary the underlying pattern.`,
+    };
+
+    userMessage = SUB_CATEGORY_PROMPTS[cat] + ` [variety:${Math.random().toString(36).slice(2, 8)}]`;
   } else if (mode === "academic") {
     userMessage =
       `Generate an academic paragraph for typing practice. ${textHint} ` +
