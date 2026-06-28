@@ -325,7 +325,8 @@ async function fetchChunk(
   language: string | undefined,
   durationSeconds: number | null,
   isFirstChunk: boolean,
-  difficulty: Difficulty = "intermediate"
+  difficulty: Difficulty = "intermediate",
+  subCategory?: string,
 ): Promise<{ text: string; offline?: boolean }> {
   if (typingMode === "topic" && topic) {
     const res = await fetch("/api/topic-corpus", {
@@ -417,8 +418,12 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
   const [fontFamily, setFontFamily] = useState<string>(DEFAULT_FONT_CSS);
   const [showBoardSettings, setShowBoardSettings] = useState(false);
 
-  // ── Difficulty ──────────────────────────────────────────────────
+  // ── Difficulty ─────────────────────────────────────────────────
   const [difficulty, setDifficulty] = useState<Difficulty>("intermediate");
+
+  // ── Code language + sub-category (code mode only) ─────────────────
+  const [codeLang, setCodeLang] = useState(language ?? "javascript");
+  const [codeSubCategory, setCodeSubCategory] = useState<string>("random");
 
   // ── Fake progress bar — drives during loading, snaps on ready ──
   useEffect(() => {
@@ -523,7 +528,8 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     setIsStreaming(willStream);
 
     try {
-      const { text, offline } = await fetchChunk(typingMode, activeTopic || undefined, language, timeLimit, true, difficulty);
+      const subCat = typingMode === "code" && codeSubCategory !== "random" ? codeSubCategory : undefined;
+      const { text, offline } = await fetchChunk(typingMode, activeTopic || undefined, codeLang, timeLimit, true, difficulty, subCat);
       setPassage(text);
       if (offline) setIsOffline(true);
       chunkCountRef.current = 1;
@@ -531,7 +537,7 @@ export function TypingInterface({ mode, topic, language }: TypingInterfaceProps)
     } catch {
       setLoadState("error");
     }
-  }, [typingMode, activeTopic, language, timeLimit, difficulty]);
+  }, [typingMode, activeTopic, codeLang, timeLimit, difficulty, codeSubCategory]);
 
   useEffect(() => {
     loadInitial();
