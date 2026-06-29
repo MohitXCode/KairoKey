@@ -335,7 +335,11 @@ export function RaceRoom({
   const [starting,     setStarting]     = useState(false);
   const [pageUrl,      setPageUrl]      = useState("");
   const [copied,       setCopied]       = useState(false);
+  const [expired,      setExpired]      = useState(false);
   const countdownRunning               = useRef(false);
+
+  // 5-minute expiry window for empty waiting rooms
+  const EXPIRY_MS = 5 * 60 * 1000;
 
   const isHost     = room?.host_id === currentUserId;
   const isFinished = room?.status === "finished"
@@ -354,11 +358,22 @@ export function RaceRoom({
       ]);
 
       if (!roomData) { setError("Room not found or expired."); setLoading(false); return; }
+
+      // Check if waiting room has been open longer than 5 minutes with no second player
+      const participantCount = (pData ?? []).length;
+      const ageMs = Date.now() - new Date(roomData.created_at).getTime();
+      if (roomData.status === "waiting" && participantCount <= 1 && ageMs > EXPIRY_MS) {
+        setExpired(true);
+        setLoading(false);
+        return;
+      }
+
       setRoom(roomData as Room);
       setParticipants((pData ?? []) as Participant[]);
       if (roomData.status === "active")   setRaceActive(true);
       setLoading(false);
     })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomId]);
 
   // ── Countdown runner (shared logic for all players) ────────
@@ -415,22 +430,27 @@ export function RaceRoom({
   }, [roomId, loading, runCountdown]);
 
   // ── Start race (host clicks button) ──────────────────────
+  // Calls the server API — avoids RLS blocking client-side DB updates.
+  // The server sets status→"countdown" then waits 4s then sets status→"active".
+  // All clients (including host) react to the Realtime events from the server write.
   const handleStart = async () => {
     if (starting) return;
     setStarting(true);
-    // Set countdown in DB → all clients receive this and run their own countdown
-    await supabase.current
-      .from("race_rooms")
-      .update({ status: "countdown" })
-      .eq("id", roomId);
-    // HOST also runs countdown locally (Realtime update may arrive slightly late)
-    await runCountdown();
-    // Mark race active in DB
-    await supabase.current
-      .from("race_rooms")
-      .update({ status: "active", started_at: new Date().toISOString() })
-      .eq("id", roomId);
-    setStarting(false);
+    try {
+      const res = await fetch("/api/race/start", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ roomId }),
+      });
+      if (!res.ok) {
+        const data = await res.json() as { error?: string };
+        console.error("[handleStart] failed:", data.error);
+      }
+    } catch (e) {
+      console.error("[handleStart] fetch error:", e);
+    } finally {
+      setStarting(false);
+    }
   };
 
   // ── Progress callbacks ────────────────────────────────────
@@ -468,6 +488,23 @@ export function RaceRoom({
   if (loading) return (
     <div className="flex justify-center py-24">
       <Loader2 size={24} className="animate-spin text-muted-foreground" />
+    </div>
+  );
+
+  // Room expired — nobody joined within 5 minutes
+  if (expired) return (
+    <div className="text-center py-16 flex flex-col items-center gap-4">
+      <div className="text-5xl select-none">⏳</div>
+      <div>
+        <p className="font-semibold text-lg">Race link expired</p>
+        <p className="text-muted-foreground text-sm mt-1">
+          Nobody joined within 5 minutes. Create a new race to try again.
+        </p>
+      </div>
+      <Button onClick={() => router.push("/race")} className="gap-2 mt-2">
+        <ArrowRight size={14} />
+        Create a new race
+      </Button>
     </div>
   );
 

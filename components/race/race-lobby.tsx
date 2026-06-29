@@ -24,6 +24,8 @@ export function RaceLobby({ currentUserId }: { currentUserId: string }) {
   const [creating, setCreating] = useState(false);
   const [joiningId, setJoiningId] = useState<string | null>(null);
 
+  const LOBBY_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
+
   const fetchRooms = useCallback(async () => {
     setLoading(true);
     const { data } = await supabase
@@ -35,8 +37,12 @@ export function RaceLobby({ currentUserId }: { currentUserId: string }) {
 
     if (!data) { setLoading(false); return; }
 
-    // Fetch participant counts for each room
-    const withCounts = await Promise.all(data.map(async (room) => {
+    // Filter out rooms older than 5 minutes (expired, nobody joined)
+    const now = Date.now();
+    const fresh = data.filter((r) => now - new Date(r.created_at).getTime() < LOBBY_EXPIRY_MS);
+
+    // Fetch participant counts for each fresh room
+    const withCounts = await Promise.all(fresh.map(async (room) => {
       const { count } = await supabase
         .from("race_participants")
         .select("id", { count: "exact", head: true })
