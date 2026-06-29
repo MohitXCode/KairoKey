@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { BorderGlow } from "@/components/ui/border-glow";
 import { useScrollReveal } from "@/hooks/use-scroll-reveal";
+import { FaqSection } from "@/components/landing/faq-section";
 
 
 /* ─── Stats Marquee data ─────────────────────── */
@@ -423,6 +424,9 @@ export function LandingPage() {
         </div>
       </section>
 
+
+      {/* ─── FAQ ────────────────────────────────── */}
+      <FaqSection />
 
       {/* ─── CTA SPOTLIGHT ────────────────────── */}
       <section
