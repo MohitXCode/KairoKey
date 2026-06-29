@@ -10,6 +10,11 @@ import {
 } from "lucide-react";
 import { EXAM_MODULES, MAX_EXAM_ATTEMPTS } from "@/lib/exam/modules";
 
+/** TEST BYPASS — remove emails once testing is complete */
+const TEST_BYPASS_EMAILS: string[] = [
+  "kisank112@gmail.com",
+];
+
 export const metadata: Metadata = {
   title: "The Final Exam | KairoKey",
   description: "The KairoKey Path Master Exam — a proctored, 4-module, 60-minute typing certification exam. Complete all 1,000 lessons to unlock.",
@@ -56,7 +61,8 @@ export default async function ExamHubPage() {
 
   const totalLessons     = 910;
   const completedLessons = completedSubLessons + completedBossChapters;
-  const eligible         = completedLessons >= totalLessons;
+  const isBypass         = TEST_BYPASS_EMAILS.includes(user!.email ?? "");
+  const eligible         = isBypass || completedLessons >= totalLessons;
   const progressPct      = Math.min(100, Math.round((completedLessons / totalLessons) * 100));
 
   // Exam attempts

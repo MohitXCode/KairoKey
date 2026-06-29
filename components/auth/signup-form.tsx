@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState, useRef } from "react";
+import { useActionState, useState, useRef, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import Script from "next/script";
 import { sendOTPAction, verifyOTPAction, type AuthState } from "@/app/(auth)/actions";
 import { Button } from "@/components/ui/button";
@@ -159,8 +160,15 @@ function VerifyStep({ email }: { email: string }) {
   );
   const [digits, setDigits] = useState(["", "", "", "", "", ""]);
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const router = useRouter();
 
-  // Account created!
+  // Account created — redirect to onboarding
+  useEffect(() => {
+    if (state.success) {
+      router.push("/onboarding");
+    }
+  }, [state.success, router]);
+
   if (state.success) {
     return (
       <div className="callout callout-success text-sm text-center py-6" role="status">
