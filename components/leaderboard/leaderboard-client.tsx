@@ -199,7 +199,7 @@ export function LeaderboardClient() {
       {!loading && !error && data.length > 0 && (
         <p className="text-xs text-muted-foreground/50 text-center font-mono">
           <TrendingUp size={10} className="inline mr-1" />
-          Rankings update after every session · Min 70% accuracy to qualify
+          Rankings update after every session · Min 60% accuracy to qualify
         </p>
       )}
     </div>
