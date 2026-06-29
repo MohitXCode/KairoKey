@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import type { Database } from "@/lib/supabase/types";
 import { AchievementsPanel } from "@/components/dashboard/achievements-panel";
 import { KeyboardHeatmap } from "@/components/dashboard/keyboard-heatmap";
+import { ProgressiveFingerHeatmap } from "@/components/dashboard/progressive-finger-heatmap";
 
 type TypingSession = Database["public"]["Tables"]["typing_sessions"]["Row"];
 type Profile = Database["public"]["Tables"]["profiles"]["Row"];
@@ -519,7 +520,10 @@ export function DashboardClient({ profile, sessions, userId, activityDates }: Da
         </div>
       )}
 
-      {/* ── Keyboard Heatmap ───────────────────────────────────── */}
+      {/* ── Progressive Finger Heatmap ─────────────────── */}
+      <ProgressiveFingerHeatmap />
+
+      {/* ── Keyboard Key Heatmap (character-level) ────────── */}
       <KeyboardHeatmap />
 
       {/* ── Achievements ────────────────────────────────────────── */}
