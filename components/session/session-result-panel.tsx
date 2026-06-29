@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { SessionResult } from "@/lib/typing/keystroke-engine";
 import type { TypingMode } from "@/lib/supabase/types";
 import { cn } from "@/lib/utils";
+import { FingerHeatmap } from "@/components/visualizations/finger-heatmap";
 
 interface SessionResultPanelProps {
   result: SessionResult;
@@ -797,6 +798,15 @@ export function SessionResultPanel({ result, mode, onRetry }: SessionResultPanel
         </div>
       </div>
 
+
+      {/* ── Finger Heatmap ────────────────────────────────────── */}
+      <div style={{ animation: "fade-up-stat 0.6s ease-out 700ms both" }}>
+        <FingerHeatmap
+          fingerLatency={result.fingerLatency as Record<string, import("@/lib/typing/keystroke-engine").FingerStats>}
+          title="Finger Heatmap"
+          subtitle="This session · hover a finger for details"
+        />
+      </div>
 
       {/* ── Slowest characters ───────────────────────────────── */}
       {result.costlyChars.length > 0 && (
