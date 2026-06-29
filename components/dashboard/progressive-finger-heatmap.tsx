@@ -538,28 +538,3 @@ export function ProgressiveFingerHeatmap() {
     </div>
   );
 }
-
-/* ─── Detail pill (used in heatmap tab) ──────────────────────── */
-function DetailPill({ code, d }: { code: FingerCode; d: FingerData | undefined }) {
-  const heat = getHeat(d?.avgMs ?? 0, d?.errorRate ?? 0);
-  if (!d || d.count === 0) return null;
-  return (
-    <div
-      className="flex items-center gap-4 rounded-lg px-4 py-2.5 text-xs font-mono border flex-wrap animate-in fade-in duration-150"
-      style={{ borderColor: heat.stroke + "40", background: heat.fill, boxShadow: `0 0 20px ${heat.glow}15` }}
-    >
-      <span className="font-semibold" style={{ color: heat.stroke }}>{FINGER_LABELS[code]}</span>
-      <span className="text-muted-foreground/60">
-        Avg: <span style={{ color: heat.stroke }}>{Math.round(d.avgMs)}ms</span>
-      </span>
-      <span className="text-muted-foreground/60">
-        Acc: <span className={cn(d.errorRate < 0.05 ? "text-emerald-400" : d.errorRate < 0.15 ? "text-yellow-400" : "text-red-400")}>
-          {((1 - d.errorRate) * 100).toFixed(1)}%
-        </span>
-      </span>
-      <span className="text-muted-foreground/60">
-        Keystrokes: <span className="text-white/70">{d.count.toLocaleString()}</span>
-      </span>
-    </div>
-  );
-}
