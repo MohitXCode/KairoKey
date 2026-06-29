@@ -149,16 +149,14 @@ export async function sendOTPAction(
     path: "/",
   });
 
-  // ── DEV BYPASS: OTP email disabled for local testing (Resend domain not verified) ──
-  // Re-enable by uncommenting the block below and removing the early return.
-  //
-  // const emailResult = await sendOTPEmail(email, displayName, otp);
-  // if (!emailResult.success) {
-  //   return {
-  //     step: "details",
-  //     error: "Failed to send verification email. Please check your email address and try again.",
-  //   };
-  // }
+  // Send OTP via Resend
+  const emailResult = await sendOTPEmail(email, displayName, otp);
+  if (!emailResult.success) {
+    return {
+      step: "details",
+      error: "Failed to send verification email. Please check your email address and try again.",
+    };
+  }
 
   return { step: "verify", email };
 }
@@ -211,12 +209,10 @@ export async function verifyOTPAction(
     return { step: "details", error: "Verification code expired. Please request a new one." };
   }
 
-  // ── DEV BYPASS: OTP hash check disabled for local testing ──
-  // Re-enable by uncommenting the block below.
-  //
-  // if (!verifyOTP(otp, otpHash)) {
-  //   return { step: "verify", email, error: "Incorrect code. Please try again." };
-  // }
+  // Verify OTP
+  if (!verifyOTP(otp, otpHash)) {
+    return { step: "verify", email, error: "Incorrect code. Please try again." };
+  }
 
   // OTP verified — create Supabase account
   const supabase = await createClient();
