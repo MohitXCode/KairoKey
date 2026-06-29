@@ -1,15 +1,14 @@
 "use client";
 
 /**
- * FingerHeatmap — premium anatomical two-hand SVG diagram.
+ * FingerHeatmap — anatomical hand illustration styled to KairoKey's dark DNA.
  *
- * Renders 10 properly-shaped fingers with:
- *  - Semicircle fingertips + straight sides + flat base
- *  - Knuckle joint lines at each phalanx boundary
- *  - Heat-mapped gradient fills (Fast → Weak)
- *  - Glow bloom on active fingers
- *  - Animated hover focus
- *  - Stat chips below each hand
+ * Fingers are drawn with organic bezier curves (tapered shaft, bulging knuckle,
+ * semicircle tip) plus fingernail ellipses and horizontal knuckle crease marks.
+ *
+ * Heat coloring: dark-tinted fill + glowing stroke per tier.
+ * Against the near-black card, only fingers WITH data glow — creating
+ * a dramatic "infrared" readout effect.
  */
 
 import React, { useState } from "react";
@@ -18,236 +17,235 @@ import type { FingerCode } from "@/lib/typing/finger-map";
 import { FINGER_LABELS } from "@/lib/typing/finger-map";
 import type { FingerStats } from "@/lib/typing/keystroke-engine";
 
-/* ─── Heat color scale ──────────────────────────────────────── */
-interface HeatColor { fill: string; stroke: string; glow: string; label: string }
-
-function getHeat(avgMs: number, errorRate: number): HeatColor {
-  const score = avgMs + errorRate * 160;
-  if (!avgMs)      return { fill: "#0f0f13", stroke: "#2c2c32", glow: "transparent", label: "—"    };
-  if (score < 120) return { fill: "#0c4a6e", stroke: "#7dd3fc", glow: "#38bdf8",    label: "Fast"  };
-  if (score < 190) return { fill: "#052e16", stroke: "#4ade80", glow: "#22c55e",    label: "Good"  };
-  if (score < 290) return { fill: "#451a03", stroke: "#fcd34d", glow: "#f59e0b",    label: "Fair"  };
-  if (score < 400) return { fill: "#431407", stroke: "#fb923c", glow: "#f97316",    label: "Slow"  };
-  return             { fill: "#3b0d0d", stroke: "#f87171", glow: "#ef4444",    label: "Weak"  };
+/* ══════════════════════════════════════════════════════════════
+   HEAT SCALE
+══════════════════════════════════════════════════════════════ */
+function getHeat(avgMs: number, errorRate: number) {
+  const s = avgMs + errorRate * 160;
+  if (!avgMs)   return { fill: "#13131a", stroke: "#252532", glow: "transparent", label: "—"    };
+  if (s < 120)  return { fill: "#0c4a6e", stroke: "#38bdf8", glow: "#38bdf8",    label: "Fast"  };
+  if (s < 190)  return { fill: "#052e16", stroke: "#4ade80", glow: "#22c55e",    label: "Good"  };
+  if (s < 290)  return { fill: "#451a03", stroke: "#fcd34d", glow: "#f59e0b",    label: "Fair"  };
+  if (s < 400)  return { fill: "#431407", stroke: "#fb923c", glow: "#f97316",    label: "Slow"  };
+  return          { fill: "#3b0d0d", stroke: "#f87171", glow: "#ef4444",    label: "Weak"  };
 }
 
-/* ─── Finger path: semi-circle tip + flat base ──────────────── */
-function fingerPath(x: number, yBase: number, w: number, h: number): string {
-  const r = w / 2;
-  const yTip = yBase - h;
-  return `M ${x} ${yBase} L ${x} ${yTip + r} A ${r} ${r} 0 0 1 ${x + w} ${yTip + r} L ${x + w} ${yBase} Z`;
+/* ══════════════════════════════════════════════════════════════
+   FINGER SHAPE — organic bezier, local coords (base 0,0 → tip 0,-h)
+══════════════════════════════════════════════════════════════ */
+function makeFingerPath(h: number, w: number): string {
+  const hw = w / 2;
+  const hk = hw * 1.07;   // knuckle bulge
+  const ht = hw * 0.84;   // tip taper
+  const r  = ht;           // semicircle tip radius
+  return [
+    `M ${-hw} 0`,
+    `C ${-hw} ${-h*.14} ${-hk} ${-h*.28} ${-hk} ${-h*.47}`,
+    `C ${-hk} ${-h*.65} ${-ht} ${-h*.72} ${-ht} ${-(h - r)}`,
+    `A ${r} ${r} 0 0 1 ${ht} ${-(h - r)}`,
+    `C ${ht} ${-h*.72} ${hk} ${-h*.65} ${hk} ${-h*.47}`,
+    `C ${hk} ${-h*.28} ${hw} ${-h*.14} ${hw} 0`,
+    `Z`,
+  ].join(" ");
 }
 
-/* ─── Finger specs ───────────────────────────────────────────── */
-const Y_BASE = 148; // y-coordinate where main fingers terminate
+/* ══════════════════════════════════════════════════════════════
+   SPECS — position / size / tilt for each finger
+   tilt is clockwise rotation degrees (SVG convention)
+   Thumb uses large tilt to point toward the palm corner.
+══════════════════════════════════════════════════════════════ */
+interface Spec { code: FingerCode; cx: number; by: number; h: number; w: number; tilt: number }
 
-interface FingerSpec {
-  code: FingerCode;
-  x: number; w: number; h: number;
-  yBase?: number;
-  thumb?: { deg: number; cx: number; cy: number };
-}
-
-// Left hand: L→R order = pinky, ring, middle, index (thumb rotated separately)
-const LEFT_SPECS: FingerSpec[] = [
-  { code: "lp", x: 4,   w: 26, h: 72  },
-  { code: "lr", x: 34,  w: 28, h: 88  },
-  { code: "lm", x: 66,  w: 30, h: 97  },
-  { code: "li", x: 100, w: 28, h: 82  },
-  { code: "lt", x: 116, w: 24, h: 58, yBase: 176,
-    thumb: { deg: -36, cx: 128, cy: 162 } },
+// ViewBox 0 0 160 220 — both hands identical viewbox
+const LEFT: Spec[] = [
+  { code: "lp", cx: 22,  by: 148, h: 74,  w: 17, tilt: -10  }, // pinky, tilts left
+  { code: "lr", cx: 50,  by: 145, h: 92,  w: 21, tilt: -3   }, // ring
+  { code: "lm", cx: 80,  by: 140, h: 102, w: 23, tilt:  2   }, // middle (tallest)
+  { code: "li", cx: 109, by: 144, h: 88,  w: 21, tilt:  6   }, // index
+  { code: "lt", cx: 128, by: 168, h: 50,  w: 24, tilt:  152 }, // thumb — angled lower-right
+];
+const RIGHT: Spec[] = [
+  { code: "rt", cx: 32,  by: 168, h: 50,  w: 24, tilt:  208 }, // thumb — angled lower-left
+  { code: "ri", cx: 51,  by: 144, h: 88,  w: 21, tilt: -6   },
+  { code: "rm", cx: 80,  by: 140, h: 102, w: 23, tilt: -2   },
+  { code: "rr", cx: 110, by: 145, h: 92,  w: 21, tilt:  3   },
+  { code: "rp", cx: 138, by: 148, h: 74,  w: 17, tilt:  10  },
 ];
 
-// Right hand: L→R order = thumb (rotated), index, middle, ring, pinky
-const RIGHT_SPECS: FingerSpec[] = [
-  { code: "rt", x: 0,   w: 24, h: 58, yBase: 176,
-    thumb: { deg: 36, cx: 12, cy: 162 } },
-  { code: "ri", x: 12,  w: 28, h: 82  },
-  { code: "rm", x: 44,  w: 30, h: 97  },
-  { code: "rr", x: 78,  w: 28, h: 88  },
-  { code: "rp", x: 110, w: 26, h: 72  },
-];
+/* ══════════════════════════════════════════════════════════════
+   PALM PATHS — traced to match the reference hand illustration.
+   Wrist at bottom, webbing dips between finger bases at top.
+   ViewBox: 0 0 160 220
+══════════════════════════════════════════════════════════════ */
+const L_PALM =
+  "M 14 212 C 13 198 10 178 11 162 Q 12 152 12 148 Q 17 143 22 148 " +
+  "Q 29 137 36 135 Q 43 133 50 145 " +
+  "Q 58 132 65 129 Q 72 127 80 140 " +
+  "Q 88 127 95 129 Q 102 131 109 144 " +
+  "L 118 151 Q 126 156 128 168 L 132 186 C 133 196 132 207 130 212 " +
+  "Q 72 222 14 212 Z";
 
-/* ─── Single hand SVG ────────────────────────────────────────── */
-function HandSVG({
-  specs,
-  side,
-  data,
-  hovered,
-  onHover,
+const R_PALM =
+  "M 146 212 C 147 198 150 178 149 162 Q 148 152 148 148 Q 143 143 138 148 " +
+  "Q 131 137 124 135 Q 117 133 110 145 " +
+  "Q 102 132 95 129 Q 88 127 80 140 " +
+  "Q 72 127 65 129 Q 58 131 51 144 " +
+  "L 42 151 Q 34 156 32 168 L 28 186 C 27 196 28 207 30 212 " +
+  "Q 88 222 146 212 Z";
+
+/* ══════════════════════════════════════════════════════════════
+   FINGER ELEMENT — renders one finger with all anatomical details
+══════════════════════════════════════════════════════════════ */
+function FingerEl({
+  spec, stats, isHov, anyHov, onHover,
 }: {
-  specs: FingerSpec[];
+  spec: Spec;
+  stats: FingerStats | undefined;
+  isHov: boolean;
+  anyHov: boolean;
+  onHover: (c: FingerCode | null) => void;
+}) {
+  const hasData = !!stats && stats.count > 0;
+  const heat = getHeat(stats?.avgMs ?? 0, stats?.errorRate ?? 0);
+  const body = makeFingerPath(spec.h, spec.w);
+
+  const hw   = spec.w / 2;
+  const ht   = hw * 0.84;   // tip half-width
+  const r    = ht;
+
+  // Fingernail: ellipse just inside the rounded tip
+  const nailCy = -(spec.h - r * 0.92);
+  const nailRx = ht * 0.80;
+  const nailRy = ht * 0.65;
+
+  // Knuckle creases: two horizontal ellipses at 1st and 2nd phalanx junctions
+  const k1y  = -(spec.h * 0.37);
+  const k2y  = -(spec.h * 0.63);
+  const kRx  = hw * 0.70;
+  const kRy  = 2.4;
+
+  return (
+    <g
+      transform={`translate(${spec.cx} ${spec.by}) rotate(${spec.tilt})`}
+      onMouseEnter={() => onHover(spec.code)}
+      onMouseLeave={() => onHover(null)}
+      style={{ cursor: hasData ? "pointer" : "default" }}
+    >
+      {/* ── Glow bloom (hover only, avoids constant GPU cost) ── */}
+      {isHov && hasData && (
+        <path d={body} fill={heat.glow} opacity={0.22}
+          style={{ filter: "blur(14px)" }} />
+      )}
+
+      {/* ── Finger body ── */}
+      <path
+        d={body}
+        fill={hasData ? heat.fill : "#13131a"}
+        stroke={hasData ? heat.stroke : "#222230"}
+        strokeWidth={hasData ? (isHov ? 2.2 : 1.6) : 0.8}
+        style={{
+          transition: "opacity 0.15s, stroke-width 0.12s",
+          opacity: anyHov && !isHov ? 0.32 : 1,
+        }}
+      />
+
+      {/* ── Knuckle crease lines (two per finger, from ref image) ── */}
+      {hasData && (
+        <>
+          <ellipse cx={0} cy={k1y} rx={kRx} ry={kRy}
+            fill="none" stroke="white" strokeWidth={0.8} opacity={0.13} />
+          <ellipse cx={0} cy={k2y} rx={kRx} ry={kRy}
+            fill="none" stroke="white" strokeWidth={0.8} opacity={0.13} />
+        </>
+      )}
+
+      {/* ── Fingernail ── */}
+      {hasData && (
+        <ellipse cx={0} cy={nailCy} rx={nailRx} ry={nailRy}
+          fill="#0a0a12"
+          stroke={heat.stroke}
+          strokeWidth={1}
+          opacity={0.82}
+        />
+      )}
+
+      {/* ── Nail specular shine ── */}
+      {hasData && (
+        <ellipse
+          cx={nailRx * -0.24} cy={nailCy - nailRy * 0.36}
+          rx={nailRx * 0.30} ry={nailRy * 0.28}
+          fill="white"
+          opacity={isHov ? 0.26 : 0.10}
+          style={{ transition: "opacity 0.15s" }}
+        />
+      )}
+
+      {/* ── Latency + accuracy labels (only in tall fingers) ── */}
+      {hasData && spec.h >= 80 && (
+        <>
+          <text
+            x={0} y={-(spec.h * 0.50) + 5}
+            textAnchor="middle"
+            fontSize={8.5} fontFamily="monospace" fontWeight="600"
+            fill={heat.stroke}
+            opacity={isHov ? 1 : 0.78}
+            style={{ userSelect: "none", transition: "opacity 0.15s" }}
+          >
+            {Math.round(stats!.avgMs)}ms
+          </text>
+          <text
+            x={0} y={-(spec.h * 0.50) + 16}
+            textAnchor="middle"
+            fontSize={7} fontFamily="monospace"
+            fill={heat.stroke} opacity={0.50}
+            style={{ userSelect: "none" }}
+          >
+            {((1 - (stats?.errorRate ?? 0)) * 100).toFixed(0)}%
+          </text>
+        </>
+      )}
+    </g>
+  );
+}
+
+/* ══════════════════════════════════════════════════════════════
+   HAND SVG — one hand with palm + fingers
+══════════════════════════════════════════════════════════════ */
+function HandSVG({
+  specs, palmPath, side, data, hovered, onHover,
+}: {
+  specs: Spec[];
+  palmPath: string;
   side: "left" | "right";
   data: Record<string, FingerStats | undefined>;
   hovered: FingerCode | null;
   onHover: (c: FingerCode | null) => void;
 }) {
-  const mainFingers = specs.filter((s) => !s.thumb);
-  const palmX = Math.min(...mainFingers.map((s) => s.x));
-  const palmR = Math.max(...mainFingers.map((s) => s.x + s.w));
-  const palmW = palmR - palmX;
-
   return (
-    <svg viewBox="0 0 140 195" width="140" height="195" aria-label={`${side} hand`}>
-      <defs>
-        {/* Warm gradient for palm */}
-        <linearGradient id={`palm-${side}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#1e1e25" />
-          <stop offset="100%" stopColor="#141418" />
-        </linearGradient>
-      </defs>
+    <svg viewBox="0 0 160 220" width={160} height={220}
+      aria-label={`${side} hand finger heatmap`}
+      style={{ overflow: "visible" }}
+    >
+      {/* Palm silhouette — dark base matching KairoKey code surface */}
+      <path d={palmPath} fill="#111118" stroke="#1e1e2c" strokeWidth={1.2} />
 
-      {/* ── Palm ── */}
-      <rect
-        x={palmX} y={Y_BASE}
-        width={palmW} height={30}
-        rx={6}
-        fill={`url(#palm-${side})`}
-        stroke="#252530"
-        strokeWidth={1.2}
-      />
-      {/* Wrist connector */}
-      <rect
-        x={palmX + palmW * 0.22}
-        y={Y_BASE + 30}
-        width={palmW * 0.56}
-        height={14}
-        rx={4}
-        fill="#121215"
-        stroke="#1e1e26"
-        strokeWidth={1}
-      />
-      {/* Palm knuckle ridge */}
-      <line
-        x1={palmX + 6} y1={Y_BASE + 8}
-        x2={palmR - 6}  y2={Y_BASE + 8}
-        stroke="#ffffff"
-        strokeWidth={0.6}
-        opacity={0.07}
-      />
+      {/* Fingers rendered on top of palm */}
+      {specs.map((spec) => (
+        <FingerEl
+          key={spec.code}
+          spec={spec}
+          stats={data[spec.code]}
+          isHov={hovered === spec.code}
+          anyHov={hovered !== null}
+          onHover={onHover}
+        />
+      ))}
 
-      {/* ── Fingers ── */}
-      {specs.map((spec) => {
-        const stats = data[spec.code];
-        const hasData = !!stats && stats.count > 0;
-        const heat = getHeat(stats?.avgMs ?? 0, stats?.errorRate ?? 0);
-        const isHov = hovered === spec.code;
-        const yBase = spec.yBase ?? Y_BASE;
-        const path = fingerPath(spec.x, yBase, spec.w, spec.h);
-        const cx = spec.x + spec.w / 2;
-        const yTip = yBase - spec.h;
-        const j1 = yTip + spec.h * 0.33;
-        const j2 = yTip + spec.h * 0.62;
-        const jPad = 3;
-
-        const wrapAttrs = spec.thumb
-          ? { transform: `rotate(${spec.thumb.deg},${spec.thumb.cx},${spec.thumb.cy})` }
-          : {};
-
-        return (
-          <g
-            key={spec.code}
-            {...wrapAttrs}
-            style={{ cursor: "pointer" }}
-            onMouseEnter={() => onHover(spec.code)}
-            onMouseLeave={() => onHover(null)}
-          >
-            {/* Outer glow bloom (hovered only) */}
-            {isHov && hasData && (
-              <path
-                d={path}
-                fill={heat.glow}
-                opacity={0.18}
-                style={{ filter: "blur(10px)" }}
-              />
-            )}
-
-            {/* Finger body */}
-            <path
-              d={path}
-              fill={hasData ? heat.fill : "#0f0f13"}
-              stroke={hasData ? heat.stroke : "#252529"}
-              strokeWidth={hasData ? (isHov ? 2.2 : 1.6) : 1}
-              style={{
-                transition: "opacity 0.15s, stroke-width 0.12s",
-                opacity: hovered && !isHov ? 0.42 : 1,
-              }}
-            />
-
-            {/* Knuckle joint lines */}
-            {hasData && (
-              <>
-                <line
-                  x1={spec.x + jPad} y1={j1}
-                  x2={spec.x + spec.w - jPad} y2={j1}
-                  stroke="#fff" strokeWidth={0.8} opacity={0.10}
-                />
-                <line
-                  x1={spec.x + jPad} y1={j2}
-                  x2={spec.x + spec.w - jPad} y2={j2}
-                  stroke="#fff" strokeWidth={0.8} opacity={0.10}
-                />
-              </>
-            )}
-
-            {/* Fingertip shine highlight */}
-            {hasData && (
-              <ellipse
-                cx={cx}
-                cy={yTip + spec.w * 0.28}
-                rx={spec.w * 0.22}
-                ry={spec.w * 0.14}
-                fill="white"
-                opacity={isHov ? 0.22 : 0.10}
-                style={{ transition: "opacity 0.15s" }}
-              />
-            )}
-
-            {/* Latency label (only for tall-enough fingers) */}
-            {hasData && spec.h >= 80 && (
-              <text
-                x={cx}
-                y={yTip + spec.h * 0.52 + 4}
-                textAnchor="middle"
-                fontSize={8.5}
-                fontFamily="monospace"
-                fontWeight="600"
-                fill={heat.stroke}
-                opacity={isHov ? 1 : 0.8}
-                style={{ transition: "opacity 0.15s", userSelect: "none" }}
-              >
-                {Math.round(stats!.avgMs)}ms
-              </text>
-            )}
-
-            {/* Accuracy dot for wide fingers */}
-            {hasData && spec.h >= 80 && (
-              <text
-                x={cx}
-                y={yTip + spec.h * 0.52 + 15}
-                textAnchor="middle"
-                fontSize={7}
-                fontFamily="monospace"
-                fill={heat.stroke}
-                opacity={0.55}
-                style={{ userSelect: "none" }}
-              >
-                {((1 - (stats?.errorRate ?? 0)) * 100).toFixed(0)}%
-              </text>
-            )}
-          </g>
-        );
-      })}
-
-      {/* Hand label */}
+      {/* Hand side label at wrist */}
       <text
-        x={palmX + palmW / 2}
-        y={192}
-        textAnchor="middle"
-        fontSize={8}
-        fontFamily="monospace"
-        fill="#333340"
-        style={{ userSelect: "none" }}
+        x="80" y="218"
+        textAnchor="middle" fontSize="7" fontFamily="monospace"
+        fill="#2a2a3a" style={{ userSelect: "none" }}
       >
         {side.toUpperCase()}
       </text>
@@ -255,31 +253,25 @@ function HandSVG({
   );
 }
 
-/* ─── Stat chip row ──────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════════════
+   STAT CHIP ROW — small data badges below each hand
+══════════════════════════════════════════════════════════════ */
 function StatRow({
-  specs,
-  data,
-  hovered,
-  onHover,
-  align,
+  specs, data, hovered, onHover, flip,
 }: {
-  specs: FingerSpec[];
+  specs: Spec[];
   data: Record<string, FingerStats | undefined>;
   hovered: FingerCode | null;
   onHover: (c: FingerCode | null) => void;
-  align: "left" | "right";
+  flip?: boolean;
 }) {
-  const fingers = specs.filter((s) => !s.thumb);
-  const orderedFingers = align === "right" ? [...fingers].reverse() : fingers;
+  // Only show the 4 main fingers (exclude thumb: tilt > 90°)
+  const main = specs.filter((s) => Math.abs(s.tilt) <= 90);
+  const ordered = flip ? [...main].reverse() : main;
 
   return (
-    <div
-      className={cn(
-        "flex gap-1.5",
-        align === "right" ? "flex-row-reverse" : "flex-row"
-      )}
-    >
-      {orderedFingers.map((spec) => {
+    <div className={cn("flex gap-1", flip ? "flex-row-reverse" : "flex-row")}>
+      {ordered.map((spec) => {
         const stats = data[spec.code];
         const hasData = !!stats && stats.count > 0;
         const heat = getHeat(stats?.avgMs ?? 0, stats?.errorRate ?? 0);
@@ -287,29 +279,24 @@ function StatRow({
         return (
           <div
             key={spec.code}
-            className={cn(
-              "flex flex-col items-center rounded px-1.5 py-1 border transition-all cursor-default",
-              "min-w-[38px]",
-            )}
+            className="flex flex-col items-center rounded px-1.5 py-1 border min-w-[36px]"
             style={{
               borderColor: isHov && hasData ? heat.stroke : "#252530",
               background: isHov && hasData ? heat.fill : "#0f0f13",
-              boxShadow: isHov && hasData ? `0 0 12px ${heat.glow}40` : "none",
+              boxShadow: isHov && hasData ? `0 0 10px ${heat.glow}55` : "none",
               transition: "all 0.15s ease",
+              cursor: "default",
             }}
             onMouseEnter={() => onHover(spec.code)}
             onMouseLeave={() => onHover(null)}
           >
             <span
               className="font-mono font-semibold tabular-nums leading-none"
-              style={{
-                fontSize: 10,
-                color: hasData ? heat.stroke : "#333",
-              }}
+              style={{ fontSize: 10, color: hasData ? heat.stroke : "#333" }}
             >
-              {hasData ? `${Math.round(stats!.avgMs)}` : "—"}
+              {hasData ? Math.round(stats!.avgMs) : "—"}
             </span>
-            <span className="text-[8px] font-mono text-muted-foreground/40 mt-0.5 leading-none">
+            <span className="text-[7px] font-mono text-muted-foreground/40 mt-0.5 leading-none">
               {FINGER_LABELS[spec.code].replace("L. ", "").replace("R. ", "").slice(0, 3)}
             </span>
           </div>
@@ -319,105 +306,97 @@ function StatRow({
   );
 }
 
-/* ─── Tooltip ────────────────────────────────────────────────── */
-function FingerTooltip({ code, stats }: { code: FingerCode; stats: FingerStats | undefined }) {
+/* ══════════════════════════════════════════════════════════════
+   TOOLTIP — shown beside the header when a finger is hovered
+══════════════════════════════════════════════════════════════ */
+function Tooltip({ code, stats }: { code: FingerCode; stats: FingerStats | undefined }) {
   const heat = getHeat(stats?.avgMs ?? 0, stats?.errorRate ?? 0);
   const topMistypes = stats
-    ? Object.entries(stats.mistypes ?? {})
-        .sort(([, a], [, b]) => b - a)
-        .slice(0, 5)
+    ? Object.entries(stats.mistypes ?? {}).sort(([, a], [, b]) => b - a).slice(0, 6)
     : [];
-
   return (
     <div
-      className="border rounded px-3 py-2.5 text-xs font-mono shadow-xl min-w-[180px] max-w-[220px]"
+      className="border rounded-lg px-3 py-2.5 text-xs font-mono shadow-2xl min-w-[185px] shrink-0"
       style={{
-        borderColor: heat.stroke + "60",
+        borderColor: heat.stroke + "55",
         background: heat.fill,
-        boxShadow: `0 0 24px ${heat.glow}30`,
+        boxShadow: `0 0 32px ${heat.glow}22, 0 8px 32px rgba(0,0,0,0.75)`,
       }}
     >
       <div className="flex items-center gap-2 mb-2 pb-1.5 border-b border-white/10">
-        <span
-          className="w-2.5 h-2.5 rounded-full shrink-0"
-          style={{ background: heat.stroke }}
-        />
-        <span className="font-semibold text-sm" style={{ color: heat.stroke }}>
+        <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: heat.stroke }} />
+        <span className="font-semibold text-[13px]" style={{ color: heat.stroke }}>
           {FINGER_LABELS[code]}
         </span>
         <span
-          className="ml-auto text-[9px] px-1.5 py-0.5 rounded"
-          style={{ border: `1px solid ${heat.stroke}40`, color: heat.stroke }}
+          className="ml-auto text-[9px] px-1.5 py-0.5 rounded border"
+          style={{ color: heat.stroke, borderColor: heat.stroke + "40" }}
         >
           {heat.label}
         </span>
       </div>
-
       {stats && stats.count > 0 ? (
-        <div className="flex flex-col gap-1 text-muted-foreground">
-          <div className="flex justify-between">
+        <div className="space-y-1.5 text-muted-foreground/65">
+          <div className="flex justify-between gap-6">
             <span>Avg latency</span>
             <span className="font-semibold" style={{ color: heat.stroke }}>
               {Math.round(stats.avgMs)}ms
             </span>
           </div>
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-6">
             <span>Accuracy</span>
-            <span className={cn(
-              "font-semibold",
+            <span className={cn("font-semibold",
               stats.errorRate < 0.05 ? "text-emerald-400" :
               stats.errorRate < 0.15 ? "text-yellow-400" : "text-red-400"
             )}>
               {((1 - stats.errorRate) * 100).toFixed(1)}%
             </span>
           </div>
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-6">
             <span>Keystrokes</span>
-            <span className="text-foreground">{stats.count.toLocaleString()}</span>
+            <span className="text-white/55">{stats.count.toLocaleString()}</span>
           </div>
-          <div className="flex justify-between">
+          <div className="flex justify-between gap-6">
             <span>Errors</span>
             <span className="text-red-400">{stats.errorCount}</span>
           </div>
           {topMistypes.length > 0 && (
-            <div className="mt-1 pt-1 border-t border-white/10">
-              <span className="text-[9px] opacity-50">Top mistypes: </span>
-              <span className="text-foreground font-semibold tracking-widest">
+            <div className="pt-1.5 border-t border-white/10">
+              <span className="text-[9px] opacity-40">Mistypes: </span>
+              <span className="text-white/55 tracking-widest">
                 {topMistypes.map(([c]) => c === " " ? "⎵" : c).join("  ")}
               </span>
             </div>
           )}
         </div>
       ) : (
-        <span className="text-muted-foreground/50 text-[10px]">No data for this session</span>
+        <span className="text-muted-foreground/40 text-[10px]">No data this session</span>
       )}
     </div>
   );
 }
 
-/* ─── Legend ─────────────────────────────────────────────────── */
-function HeatLegend() {
+/* ══════════════════════════════════════════════════════════════
+   LEGEND
+══════════════════════════════════════════════════════════════ */
+function Legend() {
   const tiers = [
-    { label: "Fast",  ms: 80  },
-    { label: "Good",  ms: 155 },
-    { label: "Fair",  ms: 240 },
-    { label: "Slow",  ms: 350 },
-    { label: "Weak",  ms: 500 },
+    { label: "Fast", ms: 80  },
+    { label: "Good", ms: 155 },
+    { label: "Fair", ms: 240 },
+    { label: "Slow", ms: 350 },
+    { label: "Weak", ms: 500 },
   ];
   return (
     <div className="flex items-center gap-3 flex-wrap">
-      <span className="text-[9px] font-mono text-muted-foreground/50 uppercase tracking-widest mr-1">
-        Speed
-      </span>
+      <span className="text-[9px] font-mono text-muted-foreground/40 uppercase tracking-widest">Speed</span>
       {tiers.map(({ label, ms }) => {
         const h = getHeat(ms, 0);
         return (
           <div key={label} className="flex items-center gap-1.5">
-            <div
-              className="w-3 h-3 rounded-sm border"
-              style={{ background: h.fill, borderColor: h.stroke + "80" }}
-            />
-            <span className="text-[9px] font-mono text-muted-foreground/60">{label}</span>
+            <div className="w-3 h-3 rounded-sm border"
+              style={{ background: h.fill, borderColor: h.stroke + "80" }} />
+            <span className="text-[9px] font-mono text-muted-foreground/50">{label}</span>
           </div>
         );
       })}
@@ -425,7 +404,9 @@ function HeatLegend() {
   );
 }
 
-/* ─── Main export ─────────────────────────────────────────────── */
+/* ══════════════════════════════════════════════════════════════
+   MAIN EXPORT
+══════════════════════════════════════════════════════════════ */
 export function FingerHeatmap({
   fingerLatency,
   title = "Finger Heatmap",
@@ -442,31 +423,42 @@ export function FingerHeatmap({
   const worstFinger = hasData
     ? (Object.entries(fingerLatency) as [FingerCode, FingerStats][])
         .filter(([, s]) => s?.count > 0)
-        .sort(([, a], [, b]) => (b.avgMs + b.errorRate * 160) - (a.avgMs + a.errorRate * 160))[0]?.[0]
+        .sort(([, a], [, b]) =>
+          (b.avgMs + b.errorRate * 160) - (a.avgMs + a.errorRate * 160)
+        )[0]?.[0]
     : null;
 
-  const dataForSpec = (specs: FingerSpec[]) =>
-    Object.fromEntries(specs.map((s) => [s.code, fingerLatency[s.code]]));
+  const lData = Object.fromEntries(LEFT.map((s) => [s.code, fingerLatency[s.code]]));
+  const rData = Object.fromEntries(RIGHT.map((s) => [s.code, fingerLatency[s.code]]));
 
   return (
     <div
       className="border border-border rounded-lg p-5 flex flex-col gap-5"
       style={{ background: "#09090d" }}
     >
-      {/* Header */}
+      {/* ── Header ── */}
       <div className="flex items-start justify-between gap-3 flex-wrap">
         <div>
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground/60">
+            <span className="text-[10px] font-mono uppercase tracking-widest text-muted-foreground/55">
               {title}
             </span>
             {worstFinger && (
               <span
                 className="text-[9px] font-mono px-1.5 py-0.5 rounded border"
                 style={{
-                  color: getHeat(fingerLatency[worstFinger]?.avgMs ?? 0, fingerLatency[worstFinger]?.errorRate ?? 0).stroke,
-                  borderColor: getHeat(fingerLatency[worstFinger]?.avgMs ?? 0, fingerLatency[worstFinger]?.errorRate ?? 0).stroke + "40",
-                  background: getHeat(fingerLatency[worstFinger]?.avgMs ?? 0, fingerLatency[worstFinger]?.errorRate ?? 0).fill,
+                  color: getHeat(
+                    fingerLatency[worstFinger]?.avgMs ?? 0,
+                    fingerLatency[worstFinger]?.errorRate ?? 0
+                  ).stroke,
+                  borderColor: getHeat(
+                    fingerLatency[worstFinger]?.avgMs ?? 0,
+                    fingerLatency[worstFinger]?.errorRate ?? 0
+                  ).stroke + "40",
+                  background: getHeat(
+                    fingerLatency[worstFinger]?.avgMs ?? 0,
+                    fingerLatency[worstFinger]?.errorRate ?? 0
+                  ).fill,
                 }}
               >
                 ↓ {FINGER_LABELS[worstFinger]}
@@ -474,64 +466,44 @@ export function FingerHeatmap({
             )}
           </div>
           {subtitle && (
-            <p className="text-[9px] font-mono text-muted-foreground/40 mt-0.5">{subtitle}</p>
+            <p className="text-[9px] font-mono text-muted-foreground/35 mt-0.5">{subtitle}</p>
           )}
         </div>
 
-        {/* Live tooltip on hover */}
-        {hovered && (
-          <FingerTooltip code={hovered} stats={fingerLatency[hovered]} />
-        )}
+        {/* Live tooltip */}
+        {hovered && <Tooltip code={hovered} stats={fingerLatency[hovered]} />}
       </div>
 
       {!hasData ? (
-        <div className="flex items-center justify-center py-10 text-xs text-muted-foreground/40 font-mono">
+        <div className="flex items-center justify-center py-10 text-xs text-muted-foreground/35 font-mono">
           Complete a session to see finger diagnostics
         </div>
       ) : (
         <>
           {/* ── Two-hand SVG diagram ── */}
-          <div className="flex items-end justify-center gap-10">
-            <div className="flex flex-col items-center gap-2">
+          <div className="flex items-end justify-center gap-10 overflow-x-auto py-1">
+            <div className="flex flex-col items-center gap-2 shrink-0">
               <HandSVG
-                specs={LEFT_SPECS}
-                side="left"
-                data={dataForSpec(LEFT_SPECS)}
-                hovered={hovered}
-                onHover={setHovered}
+                specs={LEFT} palmPath={L_PALM} side="left"
+                data={lData} hovered={hovered} onHover={setHovered}
               />
-              <StatRow
-                specs={LEFT_SPECS}
-                data={dataForSpec(LEFT_SPECS)}
-                hovered={hovered}
-                onHover={setHovered}
-                align="left"
-              />
+              <StatRow specs={LEFT} data={lData} hovered={hovered} onHover={setHovered} />
             </div>
-            <div className="flex flex-col items-center gap-2">
+            <div className="flex flex-col items-center gap-2 shrink-0">
               <HandSVG
-                specs={RIGHT_SPECS}
-                side="right"
-                data={dataForSpec(RIGHT_SPECS)}
-                hovered={hovered}
-                onHover={setHovered}
+                specs={RIGHT} palmPath={R_PALM} side="right"
+                data={rData} hovered={hovered} onHover={setHovered}
               />
-              <StatRow
-                specs={RIGHT_SPECS}
-                data={dataForSpec(RIGHT_SPECS)}
-                hovered={hovered}
-                onHover={setHovered}
-                align="right"
-              />
+              <StatRow specs={RIGHT} data={rData} hovered={hovered} onHover={setHovered} flip />
             </div>
           </div>
 
-          {/* Legend + hint */}
+          {/* ── Legend + hint ── */}
           <div className="flex items-center justify-between gap-4 flex-wrap">
-            <HeatLegend />
+            <Legend />
             {!hovered && (
-              <span className="text-[9px] font-mono text-muted-foreground/30">
-                hover a finger for details
+              <span className="text-[9px] font-mono text-muted-foreground/25">
+                hover a finger
               </span>
             )}
           </div>
