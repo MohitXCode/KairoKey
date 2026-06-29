@@ -181,29 +181,38 @@ export interface Database {
       };
       race_rooms: {
         Row: {
-          id:          string;
-          passage:     string;
-          status:      "waiting" | "countdown" | "active" | "finished";
-          host_id:     string | null;
-          max_players: number;
-          created_at:  string;
-          started_at:  string | null;
-          timer_seconds: number | null;
+          id:             string;
+          passage:        string;
+          status:         "waiting" | "countdown" | "active" | "paused" | "finished";
+          host_id:        string | null;
+          max_players:    number;
+          created_at:     string;
+          started_at:     string | null;
+          timer_seconds:  number | null;
+          paused_at:      string | null;
+          pause_total_ms: number;
+          topic:          string | null;
         };
         Insert: {
-          id?:          string;
-          passage:      string;
-          status?:      "waiting" | "countdown" | "active" | "finished";
-          host_id?:     string | null;
-          max_players?: number;
-          created_at?:  string;
-          started_at?:  string | null;
-          timer_seconds?: number | null;
+          id?:             string;
+          passage:         string;
+          status?:         "waiting" | "countdown" | "active" | "paused" | "finished";
+          host_id?:        string | null;
+          max_players?:    number;
+          created_at?:     string;
+          started_at?:     string | null;
+          timer_seconds?:  number | null;
+          paused_at?:      string | null;
+          pause_total_ms?: number;
+          topic?:          string | null;
         };
         Update: {
-          status?:     "waiting" | "countdown" | "active" | "finished";
-          started_at?: string | null;
-          timer_seconds?: number | null;
+          status?:         "waiting" | "countdown" | "active" | "paused" | "finished";
+          started_at?:     string | null;
+          timer_seconds?:  number | null;
+          paused_at?:      string | null;
+          pause_total_ms?: number;
+          topic?:          string | null;
         };
       };
       race_participants: {

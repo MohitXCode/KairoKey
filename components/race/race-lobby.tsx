@@ -39,18 +39,22 @@ function CreateRacePanel({
   creating,
 }: {
   onClose:   () => void;
-  onCreate:  (timerSeconds: number | null) => void;
+  onCreate:  (timerSeconds: number | null, topic: string | null) => void;
   creating:  boolean;
 }) {
-  const [selected, setSelected]   = useState<number | null>(null); // null = passage mode
-  const [customMin, setCustomMin] = useState("");
+  const [selected,   setSelected]   = useState<number | null>(null);
+  const [customMin,  setCustomMin]  = useState("");
   const [showCustom, setShowCustom] = useState(false);
+  const [topic,      setTopic]      = useState("");
+
+  const PRESET_TOPICS = ["Space", "Sports", "Nature", "Technology", "History", "Food", "Travel", "Science"];
 
   const effectiveSeconds = showCustom
     ? (parseFloat(customMin) > 0 ? Math.round(parseFloat(customMin) * 60) : null)
     : selected;
 
   const customValid = !showCustom || (parseFloat(customMin) > 0 && parseFloat(customMin) <= 60);
+  const effectiveTopic = topic.trim() || null;
 
   return (
     <div className="border border-border rounded-xl bg-card p-5 flex flex-col gap-5 animate-in slide-in-from-top-2 duration-200">
@@ -126,19 +130,55 @@ function CreateRacePanel({
         </div>
       </div>
 
+      {/* Topic selection */}
+      <div>
+        <p className="text-xs text-muted-foreground mb-3 font-mono uppercase tracking-widest">Passage topic</p>
+        <div className="relative">
+          <input
+            type="text"
+            placeholder="Type a topic or pick a preset…"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            maxLength={100}
+            className="w-full h-9 text-sm bg-background border border-border rounded-lg px-3 pr-8 focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+          {topic && (
+            <button
+              onClick={() => setTopic("")}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              <X size={12} />
+            </button>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-1.5 mt-2">
+          {PRESET_TOPICS.map((t) => (
+            <button
+              key={t}
+              onClick={() => setTopic(topic === t ? "" : t)}
+              className={cn(
+                "text-[11px] font-mono px-2 py-1 rounded border transition-all",
+                topic === t
+                  ? "border-foreground bg-accent text-foreground"
+                  : "border-border text-muted-foreground hover:border-muted-foreground"
+              )}
+            >
+              {t}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Summary + CTA */}
       <div className="flex items-center justify-between gap-3 pt-1 border-t border-border">
-        <div className="text-xs text-muted-foreground">
-          Mode:{" "}
-          <span className="text-foreground font-medium">
-            {effectiveSeconds ? `Timed — ${formatTimer(effectiveSeconds)}` : "Passage completion"}
-          </span>
+        <div className="text-xs text-muted-foreground space-y-0.5">
+          <div>Mode: <span className="text-foreground font-medium">{effectiveSeconds ? `Timed — ${formatTimer(effectiveSeconds)}` : "Passage completion"}</span></div>
+          {effectiveTopic && <div>Topic: <span className="text-foreground font-medium">{effectiveTopic}</span></div>}
         </div>
         <Button
           id="create-race-confirm"
-          onClick={() => onCreate(effectiveSeconds ?? null)}
+          onClick={() => onCreate(effectiveSeconds ?? null, effectiveTopic)}
           disabled={creating || !customValid}
-          loading={creating}
           className="gap-2 shrink-0"
           size="sm"
         >
@@ -191,13 +231,13 @@ export function RaceLobby({ currentUserId }: { currentUserId: string }) {
 
   useEffect(() => { fetchRooms(); }, [fetchRooms]);
 
-  const handleCreate = async (timerSeconds: number | null) => {
+  const handleCreate = async (timerSeconds: number | null, topic: string | null) => {
     setCreating(true);
     try {
       const res = await fetch("/api/race/create", {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ timer_seconds: timerSeconds }),
+        body:    JSON.stringify({ timer_seconds: timerSeconds, topic }),
       });
       const data = await res.json() as { roomId?: string; error?: string };
       if (data.roomId) router.push(`/race/${data.roomId}`);

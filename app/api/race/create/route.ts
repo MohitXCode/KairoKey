@@ -27,14 +27,18 @@ export async function POST(request: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  // Parse optional timer_seconds from body
+  // Parse optional body fields
   let timer_seconds: number | null = null;
+  let topic: string | null = null;
   try {
-    const body = await request.json() as { timer_seconds?: number | null };
+    const body = await request.json() as { timer_seconds?: number | null; topic?: string };
     if (typeof body.timer_seconds === "number" && body.timer_seconds > 0) {
-      timer_seconds = Math.min(body.timer_seconds, 60 * 60); // cap at 1 hour
+      timer_seconds = Math.min(body.timer_seconds, 60 * 60);
     }
-  } catch { /* body is optional — default to passage mode */ }
+    if (typeof body.topic === "string" && body.topic.trim().length > 0) {
+      topic = body.topic.trim().slice(0, 100); // cap at 100 chars
+    }
+  } catch { /* optional — use defaults */ }
 
   // Fetch display name for the host
   const { data: profile } = await supabase
@@ -45,10 +49,12 @@ export async function POST(request: NextRequest) {
 
   const displayName = profile?.display_name || user.email?.split("@")[0] || "Racer";
 
-  // Generate passage
+  // Generate passage — use custom topic if provided, otherwise random
   let passage = FALLBACK_PASSAGES[Math.floor(Math.random() * FALLBACK_PASSAGES.length)];
   try {
-    const prompt = RACE_PASSAGE_PROMPTS[Math.floor(Math.random() * RACE_PASSAGE_PROMPTS.length)];
+    const prompt = topic
+      ? `Generate a 60-80 word typing practice passage about "${topic}". Use clear, engaging sentences with common words. Output ONLY the passage text, no labels or markdown.`
+      : RACE_PASSAGE_PROMPTS[Math.floor(Math.random() * RACE_PASSAGE_PROMPTS.length)];
     const result = await aiChat([
       { role: "system", content: "You generate short typing practice passages. Output ONLY the passage text, no labels or markdown." },
       { role: "user",   content: prompt },
@@ -62,7 +68,7 @@ export async function POST(request: NextRequest) {
   // Create room
   const { data: room, error: roomErr } = await supabase
     .from("race_rooms")
-    .insert({ passage, host_id: user.id, max_players: 4, timer_seconds })
+    .insert({ passage, host_id: user.id, max_players: 4, timer_seconds, topic })
     .select("id")
     .single();
 

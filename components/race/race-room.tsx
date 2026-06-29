@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import {
   Trophy, Users, Zap, Loader2, ArrowRight,
   CheckCircle2, Crown, Copy, Check, Timer,
+  Pause, Play, StopCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
@@ -23,16 +24,19 @@ interface Participant {
   finish_position: number | null;
 }
 
-type RoomStatus = "waiting" | "countdown" | "active" | "finished";
+type RoomStatus = "waiting" | "countdown" | "active" | "paused" | "finished";
 
 interface Room {
-  id:           string;
-  passage:      string;
-  status:       RoomStatus;
-  host_id:      string | null;
-  max_players:  number;
-  started_at:   string | null;
-  timer_seconds: number | null;
+  id:             string;
+  passage:        string;
+  status:         RoomStatus;
+  host_id:        string | null;
+  max_players:    number;
+  started_at:     string | null;
+  timer_seconds:  number | null;
+  paused_at:      string | null;
+  pause_total_ms: number;
+  topic:          string | null;
 }
 
 // ── Progress bar ──────────────────────────────────────────────
@@ -117,6 +121,43 @@ function RaceTimer({ timerMs }: { timerMs: number }) {
     )}>
       <Timer size={15} />
       {display}
+    </div>
+  );
+}
+
+// ── Pause overlay ─────────────────────────────────────────────
+function PauseOverlay({ pauseTimeLeftMs, isHost, onResume, resuming }: {
+  pauseTimeLeftMs: number;
+  isHost:          boolean;
+  onResume:        () => void;
+  resuming:        boolean;
+}) {
+  const mins = Math.floor(pauseTimeLeftMs / 60000);
+  const secs = Math.floor((pauseTimeLeftMs % 60000) / 1000);
+
+  return (
+    <div className="absolute inset-0 flex items-center justify-center bg-background/95 backdrop-blur-sm z-20 rounded-lg">
+      <div className="flex flex-col items-center gap-4 select-none px-6 text-center">
+        <Pause size={40} className="text-yellow-400" />
+        <div>
+          <p className="font-semibold text-lg">Race Paused</p>
+          <p className="text-muted-foreground text-sm mt-1">
+            {isHost ? "Click Resume to continue the race" : "Waiting for the host to resume…"}
+          </p>
+        </div>
+        <div className="text-xs text-muted-foreground font-mono">
+          Auto-ends in{" "}
+          <span className={cn("font-bold", pauseTimeLeftMs < 60000 ? "text-red-400" : "text-yellow-400")}>
+            {mins}:{String(secs).padStart(2, "0")}
+          </span>
+        </div>
+        {isHost && (
+          <Button onClick={onResume} disabled={resuming} className="gap-2">
+            {resuming ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+            Resume Race
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -369,19 +410,25 @@ export function RaceRoom({
   const [countdown,    setCountdown]    = useState<number | null>(null);
   const [raceActive,   setRaceActive]   = useState(false);
   const [timeLeftMs,   setTimeLeftMs]   = useState<number | null>(null);
+  const [pauseLeftMs,  setPauseLeftMs]  = useState<number | null>(null);
   const [loading,      setLoading]      = useState(true);
   const [error,        setError]        = useState("");
   const [starting,     setStarting]     = useState(false);
+  const [pausing,      setPausing]      = useState(false);
+  const [resuming,     setResuming]     = useState(false);
+  const [ending,       setEnding]       = useState(false);
   const [pageUrl,      setPageUrl]      = useState("");
   const [copied,       setCopied]       = useState(false);
   const [expired,      setExpired]      = useState(false);
   const countdownRunning               = useRef(false);
   const timerEndedRef                  = useRef(false);
 
-  const EXPIRY_MS = 5 * 60 * 1000;
+  const EXPIRY_MS    = 5 * 60 * 1000;
+  const MAX_PAUSE_MS = 10 * 60 * 1000;
 
   const isHost     = room?.host_id === currentUserId;
   const isTimed    = !!(room?.timer_seconds);
+  const isPaused   = room?.status === "paused";
   const isFinished = room?.status === "finished"
     || (participants.length > 0 && participants.every((p) => p.finished))
     || (isTimed && timeLeftMs !== null && timeLeftMs <= 0);
@@ -417,24 +464,23 @@ export function RaceRoom({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomId]);
 
-  // ── Client-side race timer (timed mode only) ─────────────
+  // ── Client-side race timer (timed mode, pause-aware) ─────
   useEffect(() => {
     if (!raceActive || !room?.timer_seconds || !room?.started_at) return;
     timerEndedRef.current = false;
 
-    const endMs = new Date(room.started_at).getTime() + room.timer_seconds * 1000;
-
     const tick = () => {
-      const remaining = Math.max(0, endMs - Date.now());
+      // Subtract accumulated pause time so pauses don't consume the race clock
+      const pauseMs   = room.pause_total_ms ?? 0;
+      const elapsed   = Date.now() - new Date(room.started_at!).getTime() - pauseMs;
+      const remaining = Math.max(0, room.timer_seconds! * 1000 - elapsed);
       setTimeLeftMs(remaining);
 
       if (remaining === 0 && !timerEndedRef.current) {
         timerEndedRef.current = true;
-        // Notify server that the race is over
         fetch("/api/race/end", {
-          method:  "POST",
-          headers: { "Content-Type": "application/json" },
-          body:    JSON.stringify({ roomId }),
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ roomId }),
         }).catch(() => {});
       }
     };
@@ -443,7 +489,28 @@ export function RaceRoom({
     const interval = setInterval(tick, 200);
     return () => clearInterval(interval);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [raceActive, room?.timer_seconds, room?.started_at]);
+  }, [raceActive, room?.timer_seconds, room?.started_at, room?.pause_total_ms]);
+
+  // ── Pause auto-end (10-min limit) ────────────────────────
+  useEffect(() => {
+    if (!isPaused || !room?.paused_at) { setPauseLeftMs(null); return; }
+    const pauseStart = new Date(room.paused_at).getTime();
+    const tick = () => {
+      const elapsed   = Date.now() - pauseStart;
+      const remaining = Math.max(0, MAX_PAUSE_MS - elapsed);
+      setPauseLeftMs(remaining);
+      if (remaining === 0) {
+        fetch("/api/race/end", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ roomId }),
+        }).catch(() => {});
+      }
+    };
+    tick();
+    const interval = setInterval(tick, 500);
+    return () => clearInterval(interval);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPaused, room?.paused_at]);
 
   // ── Countdown runner (shared logic for all players) ────────
   const runCountdown = useCallback(async () => {
@@ -471,8 +538,9 @@ export function RaceRoom({
           const updated = payload.new as Room;
           setRoom(updated);
           if (updated.status === "countdown") runCountdown();
-          if (updated.status === "active")    { setRaceActive(true); setCountdown(null); }
-          if (updated.status === "finished")  { setRaceActive(false); }
+          if (updated.status === "active")  { setRaceActive(true); setCountdown(null); }
+          if (updated.status === "paused")  { setRaceActive(false); }
+          if (updated.status === "finished"){ setRaceActive(false); }
         }
       )
       .on("postgres_changes",
@@ -498,28 +566,51 @@ export function RaceRoom({
     return () => { sb.removeChannel(channel); };
   }, [roomId, loading, runCountdown]);
 
-  // ── Start race (host clicks button) ──────────────────────
-  // Calls the server API — avoids RLS blocking client-side DB updates.
-  // The server sets status→"countdown" then waits 4s then sets status→"active".
-  // All clients (including host) react to the Realtime events from the server write.
+  // ── Start race ────────────────────────────────────────────
   const handleStart = async () => {
     if (starting) return;
     setStarting(true);
     try {
       const res = await fetch("/api/race/start", {
-        method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ roomId }),
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roomId }),
       });
-      if (!res.ok) {
-        const data = await res.json() as { error?: string };
-        console.error("[handleStart] failed:", data.error);
-      }
-    } catch (e) {
-      console.error("[handleStart] fetch error:", e);
-    } finally {
-      setStarting(false);
-    }
+      if (!res.ok) console.error("[handleStart]", (await res.json() as {error?:string}).error);
+    } catch (e) { console.error("[handleStart] fetch error:", e); }
+    finally { setStarting(false); }
+  };
+
+  // ── Pause race (host only) ────────────────────────────────
+  const handlePause = async () => {
+    if (pausing) return;
+    setPausing(true);
+    await fetch("/api/race/pause", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ roomId }),
+    }).catch(() => {});
+    setPausing(false);
+  };
+
+  // ── Resume race (host only) ───────────────────────────────
+  const handleResume = async () => {
+    if (resuming) return;
+    setResuming(true);
+    await fetch("/api/race/resume", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ roomId }),
+    }).catch(() => {});
+    setResuming(false);
+  };
+
+  // ── Force-end race (host only) ────────────────────────────
+  const handleForceEnd = async () => {
+    if (ending) return;
+    setEnding(true);
+    await fetch("/api/race/end", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ roomId, force: true }),
+    }).catch(() => {});
+    setEnding(false);
   };
 
   // ── Progress callbacks ────────────────────────────────────
@@ -605,22 +696,64 @@ export function RaceRoom({
             room.status === "waiting"   && "border-blue-500/40 text-blue-400",
             room.status === "countdown" && "border-yellow-500/40 text-yellow-400 animate-pulse",
             room.status === "active"    && "border-emerald-500/40 text-emerald-400",
+            room.status === "paused"    && "border-yellow-500/40 text-yellow-400",
             room.status === "finished"  && "border-muted-foreground/40 text-muted-foreground",
           )}>
             {room.status}
           </span>
-          {/* Timer badge in top bar */}
+          {/* Timer badge */}
           {isTimed && room.timer_seconds && (
             <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-yellow-500/30 text-yellow-400 flex items-center gap-1">
               <Timer size={9} />
               {Math.floor(room.timer_seconds / 60)}m
             </span>
           )}
+          {/* Topic badge */}
+          {room.topic && (
+            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-violet-500/30 text-violet-400 max-w-[120px] truncate">
+              {room.topic}
+            </span>
+          )}
         </div>
         <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground">
           {/* Live race timer */}
-          {raceActive && isTimed && timeLeftMs !== null && (
+          {(raceActive || isPaused) && isTimed && timeLeftMs !== null && (
             <RaceTimer timerMs={timeLeftMs} />
+          )}
+          {/* Host controls: Pause / Resume / End */}
+          {isHost && (room.status === "active" || room.status === "paused") && (
+            <div className="flex items-center gap-1.5">
+              {room.status === "active" ? (
+                <button
+                  onClick={handlePause}
+                  disabled={pausing}
+                  title="Pause race"
+                  className="flex items-center gap-1 text-[11px] font-mono px-2 py-1 rounded border border-yellow-500/30 text-yellow-400 hover:bg-yellow-500/10 transition-colors disabled:opacity-50"
+                >
+                  {pausing ? <Loader2 size={11} className="animate-spin" /> : <Pause size={11} />}
+                  Pause
+                </button>
+              ) : (
+                <button
+                  onClick={handleResume}
+                  disabled={resuming}
+                  title="Resume race"
+                  className="flex items-center gap-1 text-[11px] font-mono px-2 py-1 rounded border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/10 transition-colors disabled:opacity-50"
+                >
+                  {resuming ? <Loader2 size={11} className="animate-spin" /> : <Play size={11} />}
+                  Resume
+                </button>
+              )}
+              <button
+                onClick={handleForceEnd}
+                disabled={ending}
+                title="End race now"
+                className="flex items-center gap-1 text-[11px] font-mono px-2 py-1 rounded border border-red-500/30 text-red-400 hover:bg-red-500/10 transition-colors disabled:opacity-50"
+              >
+                {ending ? <Loader2 size={11} className="animate-spin" /> : <StopCircle size={11} />}
+                End
+              </button>
+            </div>
           )}
           <div className="flex items-center gap-2">
             <Users size={12} />
@@ -702,10 +835,18 @@ export function RaceRoom({
             </div>
           )}
 
-          {/* Typing area (shown during countdown and active) */}
-          {(room.status === "countdown" || room.status === "active") && (
+          {/* Typing area (shown during countdown, active, and paused) */}
+          {(room.status === "countdown" || room.status === "active" || room.status === "paused") && (
             <div className="relative">
               {countdown !== null && <CountdownOverlay count={countdown} />}
+              {isPaused && pauseLeftMs !== null && (
+                <PauseOverlay
+                  pauseTimeLeftMs={pauseLeftMs}
+                  isHost={isHost}
+                  onResume={handleResume}
+                  resuming={resuming}
+                />
+              )}
               <RaceTyping
                 passage={room.passage}
                 onProgress={handleProgress}
