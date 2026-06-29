@@ -188,6 +188,7 @@ export interface Database {
           max_players: number;
           created_at:  string;
           started_at:  string | null;
+          timer_seconds: number | null;
         };
         Insert: {
           id?:          string;
@@ -197,10 +198,12 @@ export interface Database {
           max_players?: number;
           created_at?:  string;
           started_at?:  string | null;
+          timer_seconds?: number | null;
         };
         Update: {
           status?:     "waiting" | "countdown" | "active" | "finished";
           started_at?: string | null;
+          timer_seconds?: number | null;
         };
       };
       race_participants: {

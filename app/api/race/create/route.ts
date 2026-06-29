@@ -19,12 +19,22 @@ const FALLBACK_PASSAGES = [
 /**
  * POST /api/race/create
  * Creates a new race room with an AI-generated passage.
+ * Body: { timer_seconds?: number | null }  — null/absent = passage mode
  * Returns the room ID for redirect to /race/[roomId].
  */
 export async function POST(request: NextRequest) {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  // Parse optional timer_seconds from body
+  let timer_seconds: number | null = null;
+  try {
+    const body = await request.json() as { timer_seconds?: number | null };
+    if (typeof body.timer_seconds === "number" && body.timer_seconds > 0) {
+      timer_seconds = Math.min(body.timer_seconds, 60 * 60); // cap at 1 hour
+    }
+  } catch { /* body is optional — default to passage mode */ }
 
   // Fetch display name for the host
   const { data: profile } = await supabase
@@ -52,7 +62,7 @@ export async function POST(request: NextRequest) {
   // Create room
   const { data: room, error: roomErr } = await supabase
     .from("race_rooms")
-    .insert({ passage, host_id: user.id, max_players: 4 })
+    .insert({ passage, host_id: user.id, max_players: 4, timer_seconds })
     .select("id")
     .single();
 

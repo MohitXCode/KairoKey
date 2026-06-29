@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import { Plus, Zap, Users, Loader2, RefreshCw, LogIn } from "lucide-react";
+import { Plus, Zap, Users, Loader2, RefreshCw, LogIn, Timer, X, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 
@@ -12,36 +12,171 @@ interface Room {
   status:      string;
   max_players: number;
   created_at:  string;
-  _count?:     number; // participant count
+  timer_seconds: number | null;
+  _count?:     number;
 }
 
+// ── Timer options ─────────────────────────────────────────────
+const PRESET_TIMERS = [
+  { label: "No timer",  seconds: null,        desc: "Finish the passage first" },
+  { label: "1 min",     seconds: 60,          desc: "Fast sprint" },
+  { label: "3 min",     seconds: 180,         desc: "Medium race" },
+  { label: "5 min",     seconds: 300,         desc: "Full endurance" },
+] as const;
+
+function formatTimer(seconds: number | null): string {
+  if (!seconds) return "Passage";
+  if (seconds < 60) return `${seconds}s`;
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return s ? `${m}m ${s}s` : `${m} min`;
+}
+
+// ── Create Race Panel (inline) ────────────────────────────────
+function CreateRacePanel({
+  onClose,
+  onCreate,
+  creating,
+}: {
+  onClose:   () => void;
+  onCreate:  (timerSeconds: number | null) => void;
+  creating:  boolean;
+}) {
+  const [selected, setSelected]   = useState<number | null>(null); // null = passage mode
+  const [customMin, setCustomMin] = useState("");
+  const [showCustom, setShowCustom] = useState(false);
+
+  const effectiveSeconds = showCustom
+    ? (parseFloat(customMin) > 0 ? Math.round(parseFloat(customMin) * 60) : null)
+    : selected;
+
+  const customValid = !showCustom || (parseFloat(customMin) > 0 && parseFloat(customMin) <= 60);
+
+  return (
+    <div className="border border-border rounded-xl bg-card p-5 flex flex-col gap-5 animate-in slide-in-from-top-2 duration-200">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <Timer size={15} className="text-yellow-400" />
+          <span className="text-sm font-semibold">New Race Options</span>
+        </div>
+        <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors">
+          <X size={14} />
+        </button>
+      </div>
+
+      {/* Timer selection */}
+      <div>
+        <p className="text-xs text-muted-foreground mb-3 font-mono uppercase tracking-widest">Race timer</p>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {PRESET_TIMERS.map((opt) => {
+            const isSelected = !showCustom && selected === opt.seconds;
+            return (
+              <button
+                key={opt.label}
+                onClick={() => { setSelected(opt.seconds); setShowCustom(false); }}
+                className={cn(
+                  "text-left border rounded-lg p-3 transition-all duration-150 cursor-pointer",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isSelected
+                    ? "border-foreground bg-accent"
+                    : "border-border bg-card/50 hover:border-muted-foreground"
+                )}
+              >
+                <p className="font-semibold text-sm">{opt.label}</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">{opt.desc}</p>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Custom option */}
+        <div className="mt-2">
+          <button
+            onClick={() => { setShowCustom(true); setSelected(null); }}
+            className={cn(
+              "w-full text-left border rounded-lg p-3 transition-all duration-150 cursor-pointer",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              showCustom
+                ? "border-foreground bg-accent"
+                : "border-border bg-card/50 hover:border-muted-foreground"
+            )}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="font-semibold text-sm">Custom</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">Enter minutes (e.g. 2, 7, 10)</p>
+              </div>
+              {showCustom && (
+                <input
+                  type="number"
+                  min={0.5}
+                  max={60}
+                  step={0.5}
+                  placeholder="min"
+                  value={customMin}
+                  onClick={(e) => e.stopPropagation()}
+                  onChange={(e) => setCustomMin(e.target.value)}
+                  className="w-20 h-8 text-center font-mono text-sm bg-background border border-border rounded px-2 focus:outline-none focus:ring-2 focus:ring-ring"
+                  autoFocus
+                />
+              )}
+            </div>
+          </button>
+        </div>
+      </div>
+
+      {/* Summary + CTA */}
+      <div className="flex items-center justify-between gap-3 pt-1 border-t border-border">
+        <div className="text-xs text-muted-foreground">
+          Mode:{" "}
+          <span className="text-foreground font-medium">
+            {effectiveSeconds ? `Timed — ${formatTimer(effectiveSeconds)}` : "Passage completion"}
+          </span>
+        </div>
+        <Button
+          id="create-race-confirm"
+          onClick={() => onCreate(effectiveSeconds ?? null)}
+          disabled={creating || !customValid}
+          loading={creating}
+          className="gap-2 shrink-0"
+          size="sm"
+        >
+          Create Room
+          <ChevronRight size={13} />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+// ── Main Lobby ────────────────────────────────────────────────
 export function RaceLobby({ currentUserId }: { currentUserId: string }) {
   const router   = useRouter();
   const supabase = useMemo(() => createClient(), []);
 
-  const [rooms,    setRooms]    = useState<Room[]>([]);
-  const [loading,  setLoading]  = useState(true);
-  const [creating, setCreating] = useState(false);
-  const [joiningId, setJoiningId] = useState<string | null>(null);
+  const [rooms,        setRooms]        = useState<Room[]>([]);
+  const [loading,      setLoading]      = useState(true);
+  const [creating,     setCreating]     = useState(false);
+  const [joiningId,    setJoiningId]    = useState<string | null>(null);
+  const [showCreate,   setShowCreate]   = useState(false);
 
-  const LOBBY_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
+  const LOBBY_EXPIRY_MS = 5 * 60 * 1000;
 
   const fetchRooms = useCallback(async () => {
     setLoading(true);
     const { data } = await supabase
       .from("race_rooms")
-      .select("id, status, max_players, created_at")
+      .select("id, status, max_players, created_at, timer_seconds")
       .eq("status", "waiting")
       .order("created_at", { ascending: false })
       .limit(20);
 
     if (!data) { setLoading(false); return; }
 
-    // Filter out rooms older than 5 minutes (expired, nobody joined)
-    const now = Date.now();
+    const now   = Date.now();
     const fresh = data.filter((r) => now - new Date(r.created_at).getTime() < LOBBY_EXPIRY_MS);
 
-    // Fetch participant counts for each fresh room
     const withCounts = await Promise.all(fresh.map(async (room) => {
       const { count } = await supabase
         .from("race_participants")
@@ -50,16 +185,20 @@ export function RaceLobby({ currentUserId }: { currentUserId: string }) {
       return { ...room, _count: count ?? 0 };
     }));
 
-    setRooms(withCounts);
+    setRooms(withCounts as Room[]);
     setLoading(false);
   }, [supabase]);
 
   useEffect(() => { fetchRooms(); }, [fetchRooms]);
 
-  const handleCreate = async () => {
+  const handleCreate = async (timerSeconds: number | null) => {
     setCreating(true);
     try {
-      const res = await fetch("/api/race/create", { method: "POST" });
+      const res = await fetch("/api/race/create", {
+        method:  "POST",
+        headers: { "Content-Type": "application/json" },
+        body:    JSON.stringify({ timer_seconds: timerSeconds }),
+      });
       const data = await res.json() as { roomId?: string; error?: string };
       if (data.roomId) router.push(`/race/${data.roomId}`);
       else console.error("Create failed:", data.error);
@@ -72,9 +211,9 @@ export function RaceLobby({ currentUserId }: { currentUserId: string }) {
     setJoiningId(roomId);
     try {
       const res = await fetch("/api/race/join", {
-        method: "POST",
+        method:  "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ roomId }),
+        body:    JSON.stringify({ roomId }),
       });
       const data = await res.json() as { ok?: boolean; error?: string };
       if (data.ok) router.push(`/race/${roomId}`);
@@ -97,20 +236,33 @@ export function RaceLobby({ currentUserId }: { currentUserId: string }) {
             Real-time typing races — compete with others or race solo
           </p>
         </div>
-        <Button onClick={handleCreate} disabled={creating} className="gap-2">
-          {creating
-            ? <Loader2 size={14} className="animate-spin" />
-            : <Plus size={14} />}
-          Create Race
-        </Button>
+        {!showCreate && (
+          <Button
+            id="open-create-race"
+            onClick={() => setShowCreate(true)}
+            className="gap-2"
+          >
+            <Plus size={14} />
+            Create Race
+          </Button>
+        )}
       </div>
+
+      {/* Inline create panel */}
+      {showCreate && (
+        <CreateRacePanel
+          onClose={() => setShowCreate(false)}
+          onCreate={handleCreate}
+          creating={creating}
+        />
+      )}
 
       {/* How it works */}
       <div className="grid grid-cols-3 gap-4">
         {[
-          { icon: "🏠", title: "Create or Join", desc: "Create a room or join an open one below" },
-          { icon: "⚡", title: "Type Together",  desc: "Everyone types the same passage live" },
-          { icon: "🏆", title: "Win by Speed",   desc: "First to finish wins — WPM decides ties" },
+          { icon: "🏠", title: "Create or Join",  desc: "Create a room or join an open one below" },
+          { icon: "⚡", title: "Type Together",   desc: "Everyone types the same passage live" },
+          { icon: "🏆", title: "Win by Speed",    desc: "Highest WPM in timed mode, or first to finish" },
         ].map(({ icon, title, desc }) => (
           <div key={title} className="border border-border rounded bg-card p-4 flex flex-col gap-2">
             <span className="text-2xl">{icon}</span>
@@ -139,7 +291,13 @@ export function RaceLobby({ currentUserId }: { currentUserId: string }) {
         ) : rooms.length === 0 ? (
           <div className="border border-dashed border-border rounded p-8 text-center">
             <p className="text-muted-foreground text-sm">No open rooms — be the first!</p>
-            <Button onClick={handleCreate} disabled={creating} variant="outline" size="sm" className="mt-4 gap-2">
+            <Button
+              onClick={() => setShowCreate(true)}
+              disabled={creating}
+              variant="outline"
+              size="sm"
+              className="mt-4 gap-2"
+            >
               <Plus size={12} /> Create Race
             </Button>
           </div>
@@ -156,12 +314,17 @@ export function RaceLobby({ currentUserId }: { currentUserId: string }) {
                     <Users size={11} />
                     <span>{room._count}/{room.max_players}</span>
                   </div>
-                  <span className={cn(
-                    "text-[10px] font-mono px-1.5 py-0.5 rounded border",
-                    "border-blue-500/40 text-blue-400"
-                  )}>
-                    waiting
-                  </span>
+                  {/* Timer badge */}
+                  {room.timer_seconds ? (
+                    <span className="flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded border border-yellow-500/40 text-yellow-400">
+                      <Timer size={9} />
+                      {formatTimer(room.timer_seconds)}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-blue-500/40 text-blue-400">
+                      passage
+                    </span>
+                  )}
                 </div>
                 <Button
                   size="sm"

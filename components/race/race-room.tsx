@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import {
   Trophy, Users, Zap, Loader2, ArrowRight,
-  CheckCircle2, Crown, Copy, Check,
+  CheckCircle2, Crown, Copy, Check, Timer,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
@@ -26,11 +26,13 @@ interface Participant {
 type RoomStatus = "waiting" | "countdown" | "active" | "finished";
 
 interface Room {
-  id:          string;
-  passage:     string;
-  status:      RoomStatus;
-  host_id:     string | null;
-  max_players: number;
+  id:           string;
+  passage:      string;
+  status:       RoomStatus;
+  host_id:      string | null;
+  max_players:  number;
+  started_at:   string | null;
+  timer_seconds: number | null;
 }
 
 // ── Progress bar ──────────────────────────────────────────────
@@ -92,6 +94,29 @@ function PlayerBar({
           style={{ width: `${pct}%` }}
         />
       </div>
+    </div>
+  );
+}
+
+// ── Race timer display ────────────────────────────────────────
+function RaceTimer({ timerMs }: { timerMs: number }) {
+  const totalSec = Math.ceil(timerMs / 1000);
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  const display = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+
+  const urgency =
+    timerMs <= 10_000 ? "text-red-400 animate-pulse" :
+    timerMs <= 30_000 ? "text-yellow-400" :
+    "text-emerald-400";
+
+  return (
+    <div className={cn(
+      "flex items-center gap-1.5 font-mono font-bold text-lg tabular-nums",
+      urgency
+    )}>
+      <Timer size={15} />
+      {display}
     </div>
   );
 }
@@ -241,14 +266,22 @@ function ResultsPanel({
   myUserId,
   onNewRace,
   isHost,
+  isTimed,
 }: {
   participants: Participant[];
   myUserId:     string;
   onNewRace:    () => void;
   isHost:       boolean;
+  isTimed:      boolean;
 }) {
-  const sorted   = [...participants].sort((a, b) => (a.finish_position ?? 999) - (b.finish_position ?? 999));
+  // Timed races: rank by WPM descending (progress = how much typed, WPM = speed)
+  // Passage races: rank by finish_position ascending
+  const sorted = isTimed
+    ? [...participants].sort((a, b) => b.wpm - a.wpm)
+    : [...participants].sort((a, b) => (a.finish_position ?? 999) - (b.finish_position ?? 999));
+
   const myResult = participants.find((p) => p.user_id === myUserId);
+  const myRank   = sorted.findIndex((p) => p.user_id === myUserId) + 1;
 
   return (
     <div className="flex flex-col gap-6">
@@ -259,10 +292,12 @@ function ResultsPanel({
           <p className="text-muted-foreground text-sm mt-1 font-mono">
             You finished&nbsp;
             <span className="text-foreground font-bold">
-              {myResult.finish_position === 1 ? "🥇 1st"
-                : myResult.finish_position === 2 ? "🥈 2nd"
-                : myResult.finish_position === 3 ? "🥉 3rd"
-                : `#${myResult.finish_position}`}
+              {isTimed
+                ? myRank === 1 ? "🥇 1st" : myRank === 2 ? "🥈 2nd" : myRank === 3 ? "🥉 3rd" : `#${myRank}`
+                : myResult.finish_position === 1 ? "🥇 1st"
+                  : myResult.finish_position === 2 ? "🥈 2nd"
+                  : myResult.finish_position === 3 ? "🥉 3rd"
+                  : `#${myResult.finish_position}`}
             </span>
             &nbsp;·&nbsp;{Math.round(myResult.wpm)} WPM
             &nbsp;·&nbsp;{Math.round(myResult.accuracy)}% accuracy
@@ -287,10 +322,13 @@ function ResultsPanel({
             )}
           >
             <span className="font-mono text-sm">
-              {p.finish_position === 1 ? "🥇"
-                : p.finish_position === 2 ? "🥈"
-                : p.finish_position === 3 ? "🥉"
-                : `#${p.finish_position ?? "—"}`}
+              {/* For timed races use sorted index; for passage use finish_position */}
+              {(() => {
+                const rank = isTimed
+                  ? sorted.findIndex((x) => x.id === p.id) + 1
+                  : p.finish_position;
+                return rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank ?? "—"}`;
+              })()}
             </span>
             <span className="text-sm font-medium truncate">
               {p.display_name}{p.user_id === myUserId && " (you)"}
@@ -330,6 +368,7 @@ export function RaceRoom({
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [countdown,    setCountdown]    = useState<number | null>(null);
   const [raceActive,   setRaceActive]   = useState(false);
+  const [timeLeftMs,   setTimeLeftMs]   = useState<number | null>(null);
   const [loading,      setLoading]      = useState(true);
   const [error,        setError]        = useState("");
   const [starting,     setStarting]     = useState(false);
@@ -337,13 +376,15 @@ export function RaceRoom({
   const [copied,       setCopied]       = useState(false);
   const [expired,      setExpired]      = useState(false);
   const countdownRunning               = useRef(false);
+  const timerEndedRef                  = useRef(false);
 
-  // 5-minute expiry window for empty waiting rooms
   const EXPIRY_MS = 5 * 60 * 1000;
 
   const isHost     = room?.host_id === currentUserId;
+  const isTimed    = !!(room?.timer_seconds);
   const isFinished = room?.status === "finished"
-    || (participants.length > 0 && participants.every((p) => p.finished));
+    || (participants.length > 0 && participants.every((p) => p.finished))
+    || (isTimed && timeLeftMs !== null && timeLeftMs <= 0);
 
   // Capture URL client-side only (no SSR)
   useEffect(() => { setPageUrl(window.location.href); }, []);
@@ -375,6 +416,34 @@ export function RaceRoom({
     })();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomId]);
+
+  // ── Client-side race timer (timed mode only) ─────────────
+  useEffect(() => {
+    if (!raceActive || !room?.timer_seconds || !room?.started_at) return;
+    timerEndedRef.current = false;
+
+    const endMs = new Date(room.started_at).getTime() + room.timer_seconds * 1000;
+
+    const tick = () => {
+      const remaining = Math.max(0, endMs - Date.now());
+      setTimeLeftMs(remaining);
+
+      if (remaining === 0 && !timerEndedRef.current) {
+        timerEndedRef.current = true;
+        // Notify server that the race is over
+        fetch("/api/race/end", {
+          method:  "POST",
+          headers: { "Content-Type": "application/json" },
+          body:    JSON.stringify({ roomId }),
+        }).catch(() => {});
+      }
+    };
+
+    tick();
+    const interval = setInterval(tick, 200);
+    return () => clearInterval(interval);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [raceActive, room?.timer_seconds, room?.started_at]);
 
   // ── Countdown runner (shared logic for all players) ────────
   const runCountdown = useCallback(async () => {
@@ -540,11 +609,24 @@ export function RaceRoom({
           )}>
             {room.status}
           </span>
+          {/* Timer badge in top bar */}
+          {isTimed && room.timer_seconds && (
+            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded border border-yellow-500/30 text-yellow-400 flex items-center gap-1">
+              <Timer size={9} />
+              {Math.floor(room.timer_seconds / 60)}m
+            </span>
+          )}
         </div>
-        <div className="flex items-center gap-2 font-mono text-xs text-muted-foreground">
-          <Users size={12} />
-          <span>{participants.length}/{room.max_players}</span>
-          {isHost && <span className="text-[10px] border border-yellow-500/40 text-yellow-400 px-1.5 rounded">host</span>}
+        <div className="flex items-center gap-3 font-mono text-xs text-muted-foreground">
+          {/* Live race timer */}
+          {raceActive && isTimed && timeLeftMs !== null && (
+            <RaceTimer timerMs={timeLeftMs} />
+          )}
+          <div className="flex items-center gap-2">
+            <Users size={12} />
+            <span>{participants.length}/{room.max_players}</span>
+            {isHost && <span className="text-[10px] border border-yellow-500/40 text-yellow-400 px-1.5 rounded">host</span>}
+          </div>
         </div>
       </div>
 
@@ -555,6 +637,7 @@ export function RaceRoom({
           myUserId={currentUserId}
           onNewRace={handleNewRace}
           isHost={isHost}
+          isTimed={isTimed}
         />
       ) : (
         <>
@@ -582,6 +665,14 @@ export function RaceRoom({
                   ? "You're alone — invite others or race solo"
                   : `${participants.length} player${participants.length > 1 ? "s" : ""} joined`}
               </p>
+
+              {/* Timer badge in waiting room */}
+              {isTimed && room.timer_seconds && (
+                <div className="flex items-center gap-1.5 text-xs text-yellow-400 border border-yellow-500/30 rounded-full px-3 py-1">
+                  <Timer size={11} />
+                  <span className="font-mono">{Math.floor(room.timer_seconds / 60)} min timed race</span>
+                </div>
+              )}
 
               {/* Share URL */}
               {pageUrl && (
@@ -624,11 +715,11 @@ export function RaceRoom({
             </div>
           )}
 
-          {/* Trophy hint */}
+          {/* Trophy / timer hint */}
           {room.status === "active" && (
             <p className="text-center text-[11px] text-muted-foreground font-mono">
               <Trophy size={10} className="inline mr-1 text-yellow-400" />
-              First to complete the passage wins
+              {isTimed ? "Highest WPM when the timer ends wins" : "First to complete the passage wins"}
             </p>
           )}
         </>
