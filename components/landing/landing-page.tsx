@@ -168,7 +168,6 @@ export function LandingPage() {
                 <span className="video-dot" style={{ background: "#FEBC2E" }} />
                 <span className="video-dot" style={{ background: "#28C840" }} />
                 <span className="video-showcase-url">
-                  <span className="live-dot" style={{ width: 6, height: 6 }} aria-hidden />
                   kairokey.app/test
                 </span>
               </div>
@@ -387,7 +386,6 @@ export function LandingPage() {
             {/* Mock coach card */}
             <div className="reveal code-block">
               <div className="flex items-center gap-2 mb-4 pb-4 border-b border-[--code-border]">
-                <span className="live-dot" aria-hidden />
                 <span className="text-xs font-mono text-muted-foreground uppercase tracking-widest">
                   AI Coach — Session #47
                 </span>
