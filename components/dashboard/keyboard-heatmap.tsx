@@ -13,12 +13,12 @@ const ROWS = [
 ] as const;
 
 function errorColor(rate: number): { bg: string; border: string; text: string } {
-  if (rate === 0) return { bg: "hsl(142 76% 12%)", border: "hsl(142 76% 25%)", text: "hsl(142 76% 60%)" };
-  if (rate < 0.05) return { bg: "hsl(142 60% 10%)", border: "hsl(142 60% 22%)", text: "hsl(142 60% 52%)" };
-  if (rate < 0.10) return { bg: "hsl(85 55% 11%)",  border: "hsl(85 55% 24%)",  text: "hsl(85 55% 55%)" };
-  if (rate < 0.20) return { bg: "hsl(45 90% 11%)",  border: "hsl(45 90% 28%)",  text: "hsl(45 90% 55%)" };
-  if (rate < 0.30) return { bg: "hsl(25 90% 11%)",  border: "hsl(25 90% 30%)",  text: "hsl(25 90% 58%)" };
-  return           { bg: "hsl(0 90% 12%)",   border: "hsl(0 90% 32%)",   text: "hsl(0 90% 62%)" };
+  if (rate === 0)   return { bg: "hsl(142 76% 12%)", border: "hsl(142 76% 25%)", text: "hsl(142 76% 60%)" };
+  if (rate < 0.05)  return { bg: "hsl(142 60% 10%)", border: "hsl(142 60% 22%)", text: "hsl(142 60% 52%)" };
+  if (rate < 0.10)  return { bg: "hsl(85 55% 11%)",  border: "hsl(85 55% 24%)",  text: "hsl(85 55% 55%)" };
+  if (rate < 0.20)  return { bg: "hsl(45 90% 11%)",  border: "hsl(45 90% 28%)",  text: "hsl(45 90% 55%)" };
+  if (rate < 0.30)  return { bg: "hsl(25 90% 11%)",  border: "hsl(25 90% 30%)",  text: "hsl(25 90% 58%)" };
+  return              { bg: "hsl(0 90% 12%)",   border: "hsl(0 90% 32%)",   text: "hsl(0 90% 62%)" };
 }
 
 function noDataColor() {
@@ -26,11 +26,11 @@ function noDataColor() {
 }
 
 function latencyColor(ms: number): string {
-  if (ms === 0)    return "hsl(var(--muted-foreground))";
-  if (ms < 100)    return "hsl(142 76% 60%)";
-  if (ms < 180)    return "hsl(85 55% 55%)";
-  if (ms < 280)    return "hsl(45 90% 55%)";
-  if (ms < 400)    return "hsl(25 90% 58%)";
+  if (ms === 0)   return "hsl(var(--muted-foreground))";
+  if (ms < 100)   return "hsl(142 76% 60%)";
+  if (ms < 180)   return "hsl(85 55% 55%)";
+  if (ms < 280)   return "hsl(45 90% 55%)";
+  if (ms < 400)   return "hsl(25 90% 58%)";
   return "hsl(0 90% 62%)";
 }
 
@@ -62,6 +62,7 @@ function KeyTip({ char, stats, x, y }: { char: string; stats: KeyStats; x: numbe
   );
 }
 
+// ── Key cell ────────────────────────────────────────────────────
 interface KeyCellProps {
   char: string;
   stats?: KeyStats;
@@ -72,11 +73,9 @@ interface KeyCellProps {
 function KeyCell({ char, stats, hasData, onTip }: KeyCellProps) {
   const [hovered, setHovered] = useState(false);
 
-  const style = stats
-    ? errorColor(stats.errorRate)
-    : hasData
-    ? noDataColor()
-    : noDataColor();
+  const style = stats ? errorColor(stats.errorRate) : noDataColor();
+  // suppress unused warning
+  void hasData;
 
   return (
     <div style={{ minWidth: 36 }}>
@@ -102,25 +101,6 @@ function KeyCell({ char, stats, hasData, onTip }: KeyCellProps) {
           </span>
         )}
       </div>
-              {char === ";" ? "semi" : char}
-            </div>
-            <div className="flex flex-col gap-0.5 text-muted-foreground">
-              <span>
-                Accuracy:{" "}
-                <span className={cn(
-                  "font-semibold",
-                  stats.errorRate < 0.05 ? "text-emerald-400" :
-                  stats.errorRate < 0.15 ? "text-yellow-400" : "text-red-400"
-                )}>
-                  {((1 - stats.errorRate) * 100).toFixed(0)}%
-                </span>
-              </span>
-              <span>Avg delay: <span className="text-foreground">{stats.avgLatMs}ms</span></span>
-              <span>{stats.hits} hits / {stats.misses} misses</span>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
@@ -128,11 +108,11 @@ function KeyCell({ char, stats, hasData, onTip }: KeyCellProps) {
 // ── Legend ─────────────────────────────────────────────────────
 function Legend() {
   const items = [
-    { label: "Perfect",  rate: 0 },
-    { label: "Good",     rate: 0.07 },
-    { label: "Fair",     rate: 0.15 },
-    { label: "Weak",     rate: 0.25 },
-    { label: "Poor",     rate: 0.35 },
+    { label: "Perfect", rate: 0 },
+    { label: "Good",    rate: 0.07 },
+    { label: "Fair",    rate: 0.15 },
+    { label: "Weak",    rate: 0.25 },
+    { label: "Poor",    rate: 0.35 },
   ];
   return (
     <div className="flex items-center gap-1.5 flex-wrap">
