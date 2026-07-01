@@ -287,7 +287,7 @@ export function StreakHeatmap({ activityDates, noBorder }: StreakHeatmapProps) {
                       className={cn(
                         "rounded-[2px] transition-all duration-75 cursor-default",
                         cell.isFuture
-                          ? "opacity-0 pointer-events-none"
+                          ? "border border-border/20 pointer-events-none"
                           : cn(LEVEL_STYLE[cell.level], "hover:ring-1 hover:ring-foreground/40 hover:scale-110")
                       )}
                       style={{ width: CELL + "px", height: CELL + "px" }}
