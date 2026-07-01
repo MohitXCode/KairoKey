@@ -243,8 +243,16 @@ export function StreakHeatmap({ activityDates, noBorder }: StreakHeatmapProps) {
 
       {/* ── Heatmap grid ─────────────────────────────────────────── */}
       <div className="overflow-x-auto">
-        <div className="inline-flex gap-0" style={{ paddingLeft: DAY_W + "px", position: "relative" }}>
-
+        {/* minHeight forces the container to always be 7 rows tall so the
+            absolute day-label gutter doesn't collapse the grid */}
+        <div
+          className="inline-flex gap-0"
+          style={{
+            paddingLeft: DAY_W + "px",
+            position: "relative",
+            minHeight: 7 * CELL + 6 * GAP + "px",
+          }}
+        >
           {/* Day labels (absolute, left side) */}
           <div
             className="absolute left-0 top-0 flex flex-col"
@@ -262,8 +270,8 @@ export function StreakHeatmap({ activityDates, noBorder }: StreakHeatmapProps) {
             ))}
           </div>
 
-          {/* Week columns */}
-          <div className="flex" style={{ gap: GAP + "px" }}>
+          {/* Week columns — align-items: start so empty leading cells don't stretch */}
+          <div className="flex items-start" style={{ gap: GAP + "px" }}>
             {weeks.map((week, wi) => (
               <div key={wi} className="flex flex-col" style={{ gap: GAP + "px" }}>
                 {week.map((cell, di) => {

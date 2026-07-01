@@ -146,15 +146,6 @@ export function LandingPage() {
           {/* Eyebrow — creator credit badge */}
           <div className="reveal mb-8 flex items-center gap-3">
             <span className="eyebrow">KairoKey</span>
-            <span className="live-dot" aria-hidden />
-            <span className="eyebrow">
-              Built with{" "}
-              <span className="text-red-400" aria-hidden="true">♥</span>{" "}
-              by{" "}
-              <a href="https://mohitxcode.space" target="_blank" rel="noopener noreferrer" className="eyebrow hover:underline underline-offset-2">
-                mohitxcode
-              </a>
-            </span>
           </div>
 
           {/* H1 */}
@@ -177,7 +168,6 @@ export function LandingPage() {
                 <span className="video-dot" style={{ background: "#FEBC2E" }} />
                 <span className="video-dot" style={{ background: "#28C840" }} />
                 <span className="video-showcase-url">
-                  <span className="live-dot" style={{ width: 6, height: 6 }} aria-hidden />
                   kairokey.app/test
                 </span>
               </div>
@@ -396,7 +386,6 @@ export function LandingPage() {
             {/* Mock coach card */}
             <div className="reveal code-block">
               <div className="flex items-center gap-2 mb-4 pb-4 border-b border-[--code-border]">
-                <span className="live-dot" aria-hidden />
                 <span className="text-xs font-mono text-muted-foreground uppercase tracking-widest">
                   AI Coach — Session #47
                 </span>
