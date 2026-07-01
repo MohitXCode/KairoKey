@@ -34,13 +34,42 @@ function latencyColor(ms: number): string {
   return "hsl(0 90% 62%)";
 }
 
+// ── Fixed tooltip — escapes card overflow clipping for edge keys ─
+function KeyTip({ char, stats, x, y }: { char: string; stats: KeyStats; x: number; y: number }) {
+  return (
+    <div
+      className="fixed z-50 pointer-events-none bg-card border border-border rounded px-2.5 py-1.5 text-[10px] font-mono shadow-lg whitespace-nowrap"
+      style={{ left: x + 12, top: y - 8 }}
+    >
+      <div className="font-bold text-xs mb-0.5 uppercase tracking-wide text-center">
+        {char === ";" ? "semi" : char}
+      </div>
+      <div className="flex flex-col gap-0.5 text-muted-foreground">
+        <span>
+          Accuracy:{" "}
+          <span className={cn(
+            "font-semibold",
+            stats.errorRate < 0.05 ? "text-emerald-400" :
+            stats.errorRate < 0.15 ? "text-yellow-400" : "text-red-400"
+          )}>
+            {((1 - stats.errorRate) * 100).toFixed(0)}%
+          </span>
+        </span>
+        <span>Avg delay: <span className="text-foreground">{stats.avgLatMs}ms</span></span>
+        <span>{stats.hits} hits / {stats.misses} misses</span>
+      </div>
+    </div>
+  );
+}
+
 interface KeyCellProps {
   char: string;
   stats?: KeyStats;
   hasData: boolean;
+  onTip: (tip: { char: string; stats: KeyStats; x: number; y: number } | null) => void;
 }
 
-function KeyCell({ char, stats, hasData }: KeyCellProps) {
+function KeyCell({ char, stats, hasData, onTip }: KeyCellProps) {
   const [hovered, setHovered] = useState(false);
 
   const style = stats
@@ -50,7 +79,7 @@ function KeyCell({ char, stats, hasData }: KeyCellProps) {
     : noDataColor();
 
   return (
-    <div className="relative group" style={{ minWidth: 36 }}>
+    <div style={{ minWidth: 36 }}>
       <div
         className="w-9 h-9 rounded flex flex-col items-center justify-center cursor-default border transition-all duration-200 text-center select-none"
         style={{
@@ -59,8 +88,9 @@ function KeyCell({ char, stats, hasData }: KeyCellProps) {
           color: style.text,
           boxShadow: hovered && stats ? `0 0 8px ${style.border}` : undefined,
         }}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
+        onMouseEnter={(e) => { setHovered(true); if (stats) onTip({ char, stats, x: e.clientX, y: e.clientY }); }}
+        onMouseMove={(e)  => { if (stats) onTip({ char, stats, x: e.clientX, y: e.clientY }); }}
+        onMouseLeave={() => { setHovered(false); onTip(null); }}
       >
         <span className="font-mono font-semibold text-xs leading-none">{char}</span>
         {stats && (
@@ -72,12 +102,6 @@ function KeyCell({ char, stats, hasData }: KeyCellProps) {
           </span>
         )}
       </div>
-
-      {/* Tooltip */}
-      {hovered && stats && (
-        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 z-20 w-max pointer-events-none">
-          <div className="bg-card border border-border rounded px-2.5 py-1.5 text-[10px] font-mono shadow-lg whitespace-nowrap">
-            <div className="font-bold text-xs mb-0.5 uppercase tracking-wide text-center">
               {char === ";" ? "semi" : char}
             </div>
             <div className="flex flex-col gap-0.5 text-muted-foreground">
@@ -134,6 +158,7 @@ export function KeyboardHeatmap() {
   const [stats, setStats]     = useState<KeyStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasData, setHasData] = useState(false);
+  const [tip, setTip]         = useState<{ char: string; stats: KeyStats; x: number; y: number } | null>(null);
 
   const statsMap = React.useMemo(() => {
     const m: Record<string, KeyStats> = {};
@@ -206,6 +231,7 @@ export function KeyboardHeatmap() {
                     char={char}
                     stats={statsMap[char]}
                     hasData={hasData}
+                    onTip={setTip}
                   />
                 ))}
               </div>
@@ -224,6 +250,9 @@ export function KeyboardHeatmap() {
           <Legend />
         </>
       )}
+
+      {/* Fixed tooltip — rendered at root level to escape card overflow */}
+      {tip && <KeyTip {...tip} />}
     </div>
   );
 }
