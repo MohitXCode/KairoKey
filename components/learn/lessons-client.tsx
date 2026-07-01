@@ -3,7 +3,9 @@
 import React, { useState, useCallback, useMemo } from "react";
 import { LESSONS, isLessonUnlocked, DIFFICULTY_COLORS, type Lesson, type CompletedLesson } from "@/lib/lessons";
 import { cn } from "@/lib/utils";
-import { Lock, CheckCircle2, ChevronRight, Loader2, BookOpen, Trophy, Target } from "lucide-react";
+import { Lock, CheckCircle2, ChevronRight, Loader2, BookOpen, Trophy, Target,
+  Home, ArrowUp, ArrowDown, Type, FileText, CaseSensitive, Hash, Asterisk,
+  AtSign, Braces, Code2, Zap, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 interface LessonsClientProps {
@@ -216,7 +218,23 @@ function PracticeModal({ lesson, onClose, onComplete }: PracticeModalProps) {
   );
 }
 
-// ── Lesson Card ────────────────────────────────────────────────
+// ── Lesson icon map — Lucide only, no emojis ──────────────────
+const LESSON_ICONS: Record<string, LucideIcon> = {
+  "home-row":       Home,
+  "top-row":        ArrowUp,
+  "bottom-row":     ArrowDown,
+  "full-alphabet":  Type,
+  "common-words":   FileText,
+  "capital-letters":CaseSensitive,
+  "numbers":        Hash,
+  "punctuation":    Asterisk,
+  "symbols":        AtSign,
+  "brackets":       Braces,
+  "code-operators": Code2,
+  "speed-burst":    Zap,
+};
+
+
 function LessonCard({
   lesson,
   completed,
@@ -241,9 +259,11 @@ function LessonCard({
       onClick={unlocked ? onStart : undefined}
     >
       {/* Order + icon */}
-      <div className="shrink-0 flex flex-col items-center gap-1 w-10">
-        <span className="text-2xl">{lesson.icon}</span>
-        <span className="text-[10px] text-muted-foreground font-mono">#{lesson.order}</span>
+      <div className="shrink-0 flex flex-col items-center gap-1.5 w-10">
+        <div className="w-8 h-8 rounded border border-border flex items-center justify-center text-muted-foreground bg-secondary/50">
+          {React.createElement(LESSON_ICONS[lesson.id] ?? BookOpen, { size: 15 })}
+        </div>
+        <span className="text-[9px] text-muted-foreground font-mono tabular-nums">#{lesson.order}</span>
       </div>
 
       {/* Content */}
