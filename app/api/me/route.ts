@@ -20,6 +20,6 @@ export async function GET() {
 
   return NextResponse.json({
     email: user.email ?? null,
-    displayName: profile?.display_name ?? null,
+    displayName: profile?.display_name ?? (user.user_metadata?.display_name as string) ?? "Guest Explorer",
   });
 }

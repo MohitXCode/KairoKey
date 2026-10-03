@@ -73,9 +73,11 @@ export async function proxy(request: NextRequest) {
   const authRoutes = ["/login", "/signup"];
   // Admin routes handle their own session-cookie auth — skip Supabase checks for them
   const isAdminRoute = pathname.startsWith("/admin");
+  const isAuthDisabled = process.env.NEXT_PUBLIC_DISABLE_AUTH !== "false" && process.env.DISABLE_AUTH !== "false";
 
   if (
     !isAdminRoute &&
+    !isAuthDisabled &&
     !user &&
     protectedRoutes.some((route) => pathname.startsWith(route))
   ) {
@@ -85,7 +87,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (!isAdminRoute && user && authRoutes.some((route) => pathname.startsWith(route))) {
+  if (!isAdminRoute && (user || isAuthDisabled) && authRoutes.some((route) => pathname.startsWith(route))) {
     const dashboardUrl = request.nextUrl.clone();
     dashboardUrl.pathname = "/dashboard";
     return NextResponse.redirect(dashboardUrl);

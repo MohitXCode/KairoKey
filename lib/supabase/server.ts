@@ -2,6 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Database } from "@/lib/supabase/types";
 
+import { IS_AUTH_DISABLED, GUEST_USER } from "@/lib/auth/guest-mode";
+
 /**
  * Creates a Supabase client for Server Components, API Routes, and Server Actions.
  * Uses httpOnly cookies via @supabase/ssr — never localStorage.
@@ -9,7 +11,7 @@ import type { Database } from "@/lib/supabase/types";
 export async function createClient() {
   const cookieStore = await cookies();
 
-  return createServerClient<Database>(
+  const client = createServerClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
@@ -34,6 +36,21 @@ export async function createClient() {
       },
     }
   );
+
+  if (IS_AUTH_DISABLED) {
+    const originalGetUser = client.auth.getUser.bind(client.auth);
+    client.auth.getUser = async (jwt?: string) => {
+      try {
+        const res = await originalGetUser(jwt);
+        if (res.data?.user) return res;
+      } catch {
+        // Fall back to guest user
+      }
+      return { data: { user: GUEST_USER }, error: null } as any;
+    };
+  }
+
+  return client;
 }
 
 /**

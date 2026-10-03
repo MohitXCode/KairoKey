@@ -23,12 +23,14 @@ const AUTH_LINKS = [
   { href: "/dashboard",   label: "Dashboard" },
 ] as const;
 
+import { IS_AUTH_DISABLED } from "@/lib/auth/guest-mode";
+
 export function Navbar() {
   const pathname    = usePathname();
   const router      = useRouter();
   const [scrolled, setScrolled]     = React.useState(false);
   const [mobileOpen, setMobileOpen] = React.useState(false);
-  const [authed, setAuthed]         = React.useState<boolean | null>(null); // null = loading
+  const [authed, setAuthed]         = React.useState<boolean | null>(IS_AUTH_DISABLED ? true : null); // null = loading
 
   React.useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -40,6 +42,10 @@ export function Navbar() {
 
   // Check auth state via /api/me (already cached by most pages)
   React.useEffect(() => {
+    if (IS_AUTH_DISABLED) {
+      setAuthed(true);
+      return;
+    }
     fetch("/api/me")
       .then(r => r.json())
       .then(({ email }: { email: string | null }) => setAuthed(!!email))
@@ -47,7 +53,7 @@ export function Navbar() {
   }, []);
 
   const handleAuthLink = (e: React.MouseEvent, href: string) => {
-    if (!authed) {
+    if (!IS_AUTH_DISABLED && !authed) {
       e.preventDefault();
       router.push(`/login?next=${encodeURIComponent(href)}`);
       return;
@@ -115,7 +121,7 @@ export function Navbar() {
             {/* Auth-gated links */}
             {AUTH_LINKS.map(({ href, label }) => {
               const isActive  = pathname === href || pathname.startsWith(href + "/");
-              const isLocked  = authed === false; // locked only when confirmed not authed
+              const isLocked  = !IS_AUTH_DISABLED && authed === false; // locked only when confirmed not authed
 
               return (
                 <li key={href}>
@@ -191,7 +197,7 @@ export function Navbar() {
 
             {/* Auth-gated mobile links */}
             {AUTH_LINKS.map(({ href, label }) => {
-              const isLocked = authed === false;
+              const isLocked = !IS_AUTH_DISABLED && authed === false;
               return (
                 <li key={href}>
                   <a

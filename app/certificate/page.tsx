@@ -41,7 +41,7 @@ export default async function CertificatePage() {
     ? Math.round(sessionList.reduce((s, x) => s + x.accuracy, 0) / totalSessions)
     : 0;
 
-  const name     = profile?.display_name ?? user.email?.split("@")[0] ?? "Typist";
+  const name     = profile?.display_name || (user.user_metadata?.display_name as string) || "Guest Explorer";
   // Cert ID — deterministic, no DB row created
   const certId   = generateCertId(user.id);
   // Date from the SERVER clock — never trust the client device's date

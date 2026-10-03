@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { GUEST_PROFILE } from "@/lib/auth/guest-mode";
 import { SettingsClient } from "@/components/settings/settings-client";
 import { Navbar } from "@/components/ui/navbar";
 import { Footer } from "@/components/ui/footer";
@@ -26,8 +27,8 @@ export default async function SettingsPage() {
       <Navbar />
       <main className="min-h-screen bg-background pt-16">
         <SettingsClient
-          profile={profile}
-          userEmail={user.email ?? ""}
+          profile={profile ?? GUEST_PROFILE}
+          userEmail={user.email ?? "guest@kairokey.dev"}
         />
       </main>
       <Footer />

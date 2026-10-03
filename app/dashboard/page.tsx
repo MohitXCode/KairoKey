@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { GUEST_PROFILE } from "@/lib/auth/guest-mode";
 import { DashboardClient } from "@/components/dashboard/dashboard-client";
 import { Navbar } from "@/components/ui/navbar";
 import { Footer } from "@/components/ui/footer";
@@ -47,7 +48,7 @@ export default async function DashboardPage() {
       <Navbar />
       <main className="min-h-screen bg-background pt-16">
         <DashboardClient
-          profile={profileResult.data}
+          profile={profileResult.data ?? GUEST_PROFILE}
           sessions={sessionsResult.data ?? []}
           userId={user.id}
           activityDates={activityDates}
