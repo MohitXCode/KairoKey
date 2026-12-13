@@ -32,7 +32,13 @@ Most typing apps stop at WPM and raw accuracy. **KairoKey** captures keystroke t
 
 <div align="center">
   <img src="./public/kairokey_preview.svg" alt="KairoKey Performance Terminal Preview" width="800" />
+  <br /><br />
+  <a href="https://res.cloudinary.com/dhnxkwbqd/video/upload/v1782653939/KairoKey-Intro-Video_huuckn.mp4">
+    <img src="https://img.shields.io/badge/▶_Watch_Intro_Video-KairoKey_Demo-7C3AED?style=for-the-badge" alt="Watch KairoKey Intro Video" />
+  </a>
 </div>
+
+https://res.cloudinary.com/dhnxkwbqd/video/upload/v1782653939/KairoKey-Intro-Video_huuckn.mp4
 
 ---
 
