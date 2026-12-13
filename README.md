@@ -31,7 +31,7 @@
 Most typing apps stop at WPM and raw accuracy. **KairoKey** captures keystroke telemetry at the **microsecond level** to pinpoint the exact finger transitions, key combinations, and syntax patterns slowing you down—then adapts your next drill with AI.
 
 <div align="center">
-  <img src="https://res.cloudinary.com/dhnxkwbqd/image/upload/v1797147308/KairoKey-Intro-Video_huuckn-ezgif.com-video-to-gif-converter_pimd5f.gif" alt="KairoKey Intro Demo" width="800" />
+  <img src="https://res.cloudinary.com/dhnxkwbqd/image/upload/w_700,fl_lossy,q_60/v1797147308/KairoKey-Intro-Video_huuckn-ezgif.com-video-to-gif-converter_pimd5f.gif" alt="KairoKey Intro Demo" width="800" />
 </div>
 
 ---
