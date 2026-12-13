@@ -1,10 +1,9 @@
 <div align="center">
-  <img src="./public/kairokey_banner.png" alt="KairoKey Banner" width="100%" />
-
   <h1>⚡ KairoKey</h1>
   <p><strong>AI-adaptive typing simulator &amp; microsecond keystroke diagnostics built for developers.</strong></p>
 
   <p>
+    <a href="#-why-kairokey">Why KairoKey</a> •
     <a href="#-features">Features</a> •
     <a href="#-tech-stack">Tech Stack</a> •
     <a href="#-getting-started">Getting Started</a> •
@@ -22,6 +21,9 @@
     <img src="https://img.shields.io/badge/Groq-AI_Coach-F55036?style=for-the-badge&logo=groq&logoColor=white" alt="Groq AI" />
     <img src="https://img.shields.io/badge/Upstash-Redis-00E9A3?style=for-the-badge&logo=upstash&logoColor=black" alt="Upstash Redis" />
   </p>
+
+  <br />
+  <img src="https://res.cloudinary.com/dhnxkwbqd/image/upload/w_700,fl_lossy,q_60/v1797147308/KairoKey-Intro-Video_huuckn-ezgif.com-video-to-gif-converter_pimd5f.gif" alt="KairoKey Intro Demo" width="800" />
 </div>
 
 ---
@@ -29,10 +31,6 @@
 ## 🎯 Why KairoKey?
 
 Most typing apps stop at WPM and raw accuracy. **KairoKey** captures keystroke telemetry at the **microsecond level** to pinpoint the exact finger transitions, key combinations, and syntax patterns slowing you down—then adapts your next drill with AI.
-
-<div align="center">
-  <img src="https://res.cloudinary.com/dhnxkwbqd/image/upload/w_700,fl_lossy,q_60/v1797147308/KairoKey-Intro-Video_huuckn-ezgif.com-video-to-gif-converter_pimd5f.gif" alt="KairoKey Intro Demo" width="800" />
-</div>
 
 ---
 
