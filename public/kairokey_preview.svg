@@ -1,0 +1,146 @@
+<svg width="800" height="350" viewBox="0 0 800 350" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
+    @keyframes keyPress1 {
+      0%, 100% { fill: #1E1B4B; stroke: #312E81; }
+      20% { fill: #c084fc; stroke: #c084fc; }
+      30% { fill: #1E1B4B; stroke: #312E81; }
+    }
+    @keyframes keyPress2 {
+      0%, 100% { fill: #1E1B4B; stroke: #312E81; }
+      35% { fill: #22d3ee; stroke: #22d3ee; }
+      45% { fill: #1E1B4B; stroke: #312E81; }
+    }
+    @keyframes keyPressSpace {
+      0%, 100% { fill: #1E1B4B; stroke: #312E81; }
+      25%, 50% { fill: #f472b6; stroke: #f472b6; }
+      30%, 55% { fill: #1E1B4B; stroke: #312E81; }
+    }
+    .cursor {
+      animation: blink 1s infinite;
+      fill: #818cf8;
+    }
+    .typed-text {
+      font-family: 'JetBrains Mono', 'Fira Code', monospace;
+      font-size: 16px;
+      fill: #e2e8f0;
+    }
+    .code-bg {
+      fill: #0c0a0f;
+      stroke: #2e263d;
+      stroke-width: 1.5px;
+    }
+    .key-active-1 {
+      animation: keyPress1 6s infinite;
+    }
+    .key-active-2 {
+      animation: keyPress2 6s infinite;
+    }
+    .key-space {
+      animation: keyPressSpace 6s infinite;
+    }
+  </style>
+
+  <!-- Background Container -->
+  <rect width="800" height="350" rx="16" fill="#09050d" stroke="#1f142e" stroke-width="2"/>
+
+  <!-- Window Header -->
+  <rect x="20" y="20" width="760" height="40" rx="8" fill="#140d21" />
+  <circle cx="45" cy="40" r="6" fill="#ef4444"/>
+  <circle cx="65" cy="40" r="6" fill="#f59e0b"/>
+  <circle cx="85" cy="40" r="6" fill="#10b981"/>
+  <text x="400" y="45" fill="#818cf8" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="13" text-anchor="middle" font-weight="600" letter-spacing="1px">KAIROKEY — PERFORMANCE TERMINAL</text>
+
+  <!-- Typing Window -->
+  <g transform="translate(40, 80)">
+    <rect width="720" height="110" rx="10" class="code-bg" />
+
+    <!-- Code Editor Display -->
+    <g transform="translate(25, 25)">
+      <text x="0" y="20" fill="#4b5563" font-family="monospace" font-size="14">1</text>
+      <text x="0" y="45" fill="#4b5563" font-family="monospace" font-size="14">2</text>
+      <text x="0" y="70" fill="#4b5563" font-family="monospace" font-size="14">3</text>
+
+      <text x="25" y="20" font-family="monospace" font-size="15" fill="#94a3b8">const <tspan fill="#f43f5e">kairokey</tspan> = <tspan fill="#38bdf8">new</tspan> <tspan fill="#c084fc">TypingEngine</tspan>({</text>
+      <text x="25" y="45" font-family="monospace" font-size="15" fill="#94a3b8">  adaptive: <tspan fill="#fbbf24">true</tspan>,</text>
+
+      <!-- Mask / animated reveal -->
+      <g transform="translate(25, 52)">
+        <text x="0" y="18" class="typed-text">  coach: <tspan fill="#34d399">"Groq-AI-Summarizer"</tspan></text>
+        <rect x="0" y="0" width="350" height="25" fill="#0c0a0f">
+          <animate attributeName="width" values="350; 350; 0; 0; 350; 350" keyTimes="0; 0.1; 0.55; 0.8; 0.95; 1" dur="6s" repeatCount="indefinite" />
+        </rect>
+        <rect x="0" y="3" width="8" height="18" class="cursor">
+          <animate attributeName="x" values="0; 0; 330; 330; 0; 0" keyTimes="0; 0.1; 0.55; 0.8; 0.95; 1" dur="6s" repeatCount="indefinite" />
+        </rect>
+      </g>
+    </g>
+  </g>
+
+  <!-- Interactive Animated Keyboard -->
+  <g transform="translate(180, 210)">
+    <rect width="440" height="110" rx="10" fill="#140d21" stroke="#25163d" stroke-width="1.5"/>
+
+    <!-- Row 1 -->
+    <rect x="15" y="15" width="25" height="20" rx="4" class="key-active-1" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="45" y="15" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="75" y="15" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="105" y="15" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="135" y="15" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="165" y="15" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="195" y="15" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="225" y="15" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="255" y="15" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="285" y="15" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="315" y="15" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="345" y="15" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="375" y="15" width="50" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+
+    <!-- Row 2 -->
+    <rect x="15" y="40" width="35" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="55" y="40" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="85" y="40" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="115" y="40" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="145" y="40" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="175" y="40" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="205" y="40" width="25" height="20" rx="4" class="key-active-2" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="235" y="40" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="265" y="40" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="295" y="40" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="325" y="40" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="355" y="40" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="385" y="40" width="40" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+
+    <!-- Row 3 -->
+    <rect x="15" y="65" width="40" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="60" y="65" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="90" y="65" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="120" y="65" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="150" y="65" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="180" y="65" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="210" y="65" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="240" y="65" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="270" y="65" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="300" y="65" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="330" y="65" width="25" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="360" y="65" width="65" height="20" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+
+    <!-- Row 4 -->
+    <rect x="15" y="90" width="70" height="15" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="90" y="90" width="30" height="15" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="125" y="90" width="180" height="15" rx="4" class="key-space" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="310" y="90" width="30" height="15" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+    <rect x="345" y="90" width="80" height="15" rx="4" fill="#1E1B4B" stroke="#312E81"/>
+  </g>
+
+  <!-- AI Sparkles -->
+  <g transform="translate(680, 240)">
+    <circle cx="20" cy="20" r="15" fill="#f43f5e" opacity="0.15">
+      <animate attributeName="r" values="10; 25; 10" dur="3s" repeatCount="indefinite"/>
+    </circle>
+    <path d="M20 10 L22 17 L29 19 L22 21 L20 28 L18 21 L11 19 L18 17 Z" fill="#ec4899"/>
+  </g>
+</svg>
